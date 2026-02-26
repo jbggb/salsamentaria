@@ -1,0 +1,38 @@
+name: mi_inventario
+description: "App móvil de El Gran Molino para clientes"
+publish_to: 'none'
+
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.10.8
+
+dependencies:
+  flutter:
+    sdk: flutter
+  
+  # Firebase
+  firebase_core: ^2.27.0
+  cloud_firestore: ^4.17.0
+  firebase_auth: ^4.19.0
+
+  google_sign_in: ^6.2.1   # ← agrega esta línea
+  
+  # Utilidades
+  intl: ^0.18.1
+  url_launcher: ^6.2.4  # Para abrir WhatsApp
+  
+  # Icons
+  cupertino_icons: ^1.0.8
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+
+  assets:
+    - assets/logo.png
+    - assets/productos/

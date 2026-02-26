@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "609936264375",
+    "project_id": "el-gran-molino-6642d",
+    "storage_bucket": "el-gran-molino-6642d.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:609936264375:android:cad766ecb9406171e05132",
+        "android_client_info": {
+          "package_name": "com.example.mi_inventario"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBfMYGT1M42NUppzI9OpieQ60aM1sTc-N4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
