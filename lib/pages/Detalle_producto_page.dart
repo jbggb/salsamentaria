@@ -128,6 +128,7 @@ class _DetalleProductoPageState extends State<DetalleProductoPage>
           carritoCount: _carritoCount,
           estaLogueado: widget.estaLogueado,
           onLogin: widget.onLogin,
+          stockActual: _stockActual, // ✅ PASAR STOCK AL VISOR
           onAgregar: (cantidadVisor) {
             widget.alAgregar(
               widget.nombre,
@@ -814,6 +815,7 @@ class _VisorImagenCompleta extends StatefulWidget {
   final VoidCallback onLogin;
   final ValueChanged<int> onAgregar;
   final VoidCallback onIrAlCarrito;
+  final int stockActual; // ✅ NUEVO CAMPO
 
   const _VisorImagenCompleta({
     required this.imagen,
@@ -825,6 +827,7 @@ class _VisorImagenCompleta extends StatefulWidget {
     required this.onLogin,
     required this.onAgregar,
     required this.onIrAlCarrito,
+    required this.stockActual, // ✅ NUEVO CAMPO
   });
 
   @override
@@ -1163,6 +1166,7 @@ class _VisorImagenCompletaState extends State<_VisorImagenCompleta>
                     ],
                   ),
                   const SizedBox(height: 16),
+                  // ✅ Fila de cantidad bloqueada si no hay stock
                   Row(
                     children: [
                       const Text('Cantidad:',
@@ -1172,14 +1176,18 @@ class _VisorImagenCompletaState extends State<_VisorImagenCompleta>
                               fontWeight: FontWeight.w500)),
                       const Spacer(),
                       GestureDetector(
-                        onTap: () {
-                          if (_cantidad > 1) setState(() => _cantidad--);
-                        },
+                        onTap: widget.stockActual > 0
+                            ? () {
+                                if (_cantidad > 1) setState(() => _cantidad--);
+                              }
+                            : null,
                         child: Container(
                           width: 36,
                           height: 36,
                           decoration: BoxDecoration(
-                            color: Colors.red.shade400,
+                            color: widget.stockActual > 0
+                                ? Colors.red.shade400
+                                : Colors.grey.shade600, // ✅ gris si sin stock
                             shape: BoxShape.circle,
                           ),
                           child: const Icon(Icons.remove,
@@ -1199,12 +1207,19 @@ class _VisorImagenCompletaState extends State<_VisorImagenCompleta>
                         ),
                       ),
                       GestureDetector(
-                        onTap: () => setState(() => _cantidad++),
+                        onTap: widget.stockActual > 0
+                            ? () {
+                                if (_cantidad >= widget.stockActual) return;
+                                setState(() => _cantidad++);
+                              }
+                            : null,
                         child: Container(
                           width: 36,
                           height: 36,
-                          decoration: const BoxDecoration(
-                            color: Colors.teal,
+                          decoration: BoxDecoration(
+                            color: widget.stockActual > 0
+                                ? Colors.teal
+                                : Colors.grey.shade600, // ✅ gris si sin stock
                             shape: BoxShape.circle,
                           ),
                           child: const Icon(Icons.add,
@@ -1214,19 +1229,26 @@ class _VisorImagenCompletaState extends State<_VisorImagenCompleta>
                     ],
                   ),
                   const SizedBox(height: 16),
+                  // ✅ Botón bloqueado si no hay stock
                   GestureDetector(
                     key: _botonVisorKey,
-                    onTap: _agregarDesdeVisor,
-                    child: Container(
+                    onTap: widget.stockActual > 0 ? _agregarDesdeVisor : null,
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 200),
                       height: 54,
                       decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [Color(0xFF26A69A), Color(0xFF00695C)],
+                        gradient: LinearGradient(
+                          colors: widget.stockActual > 0
+                              ? const [Color(0xFF26A69A), Color(0xFF00695C)]
+                              : [Colors.grey.shade400, Colors.grey.shade600], // ✅ gris
                         ),
                         borderRadius: BorderRadius.circular(16),
                         boxShadow: [
                           BoxShadow(
-                            color: Colors.teal.withOpacity(0.4),
+                            color: (widget.stockActual > 0
+                                    ? Colors.teal
+                                    : Colors.grey)
+                                .withOpacity(0.4),
                             blurRadius: 14,
                             offset: const Offset(0, 4),
                           ),
@@ -1235,30 +1257,41 @@ class _VisorImagenCompletaState extends State<_VisorImagenCompleta>
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          const Icon(Icons.shopping_cart,
-                              color: Colors.white, size: 22),
-                          const SizedBox(width: 10),
-                          const Text('¡Agregar al carrito!',
-                              style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.bold)),
-                          const SizedBox(width: 10),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 12, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withOpacity(0.2),
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: Text(
-                              'S/ ${(widget.precio * _cantidad).toStringAsFixed(2)}',
-                              style: const TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 14),
-                            ),
+                          Icon(
+                            widget.stockActual > 0
+                                ? Icons.shopping_cart
+                                : Icons.remove_shopping_cart, // ✅ icono cambia
+                            color: Colors.white,
+                            size: 22,
                           ),
+                          const SizedBox(width: 10),
+                          Text(
+                            widget.stockActual > 0
+                                ? '¡Agregar al carrito!'
+                                : 'Sin stock disponible', // ✅ texto cambia
+                            style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 16,
+                                fontWeight: FontWeight.bold),
+                          ),
+                          if (widget.stockActual > 0) ...[ // ✅ precio solo si hay stock
+                            const SizedBox(width: 10),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 12, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withOpacity(0.2),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Text(
+                                'S/ ${(widget.precio * _cantidad).toStringAsFixed(2)}',
+                                style: const TextStyle(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 14),
+                              ),
+                            ),
+                          ],
                         ],
                       ),
                     ),

@@ -16,8 +16,8 @@ class _RegistroPageState extends State<RegistroPage> {
   final _telefonoController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
-  final _calleController = TextEditingController();   // ✅ NUEVO
-  final _ciudadController = TextEditingController();  // ✅ NUEVO
+  final _calleController = TextEditingController();
+  final _ciudadController = TextEditingController();
 
   bool _isPasswordVisible = false;
   bool _isConfirmPasswordVisible = false;
@@ -39,21 +39,17 @@ class _RegistroPageState extends State<RegistroPage> {
       email: _emailController.text,
       password: _passwordController.text,
       telefono: _telefonoController.text,
-      calle: _calleController.text,   // ✅ NUEVO
-      ciudad: _ciudadController.text, // ✅ NUEVO
+      calle: _calleController.text,
+      ciudad: _ciudadController.text,
     );
 
     if (!mounted) return;
     setState(() => _isLoading = false);
 
     if (resultado.exitoso) {
-      // Cerrar sesión inmediatamente para que el usuario tenga que iniciar sesión
       await AuthService.cerrarSesion();
-
       _mostrarMensaje('¡Cuenta creada! Ahora inicia sesión.', esError: false);
       await Future.delayed(const Duration(seconds: 2));
-
-      // Regresar al login (pop sin true, para no auto-loguear)
       if (mounted) Navigator.pop(context, false);
     } else {
       _mostrarMensaje(resultado.mensaje, esError: true);
@@ -161,11 +157,16 @@ class _RegistroPageState extends State<RegistroPage> {
                           },
                         ),
                         const SizedBox(height: 16),
+
+                        // ✅ Teléfono con límite de 10 dígitos
                         _buildCampo(
                           controller: _telefonoController,
                           label: 'Teléfono', hint: 'Ej: 3001234567',
                           icono: Icons.phone_outlined, tipoTeclado: TextInputType.phone,
-                          formatters: [FilteringTextInputFormatter.digitsOnly],
+                          formatters: [
+                            FilteringTextInputFormatter.digitsOnly,
+                            LengthLimitingTextInputFormatter(10), // ✅ máximo 10 dígitos
+                          ],
                           validator: (v) {
                             if (v == null || v.trim().isEmpty) return 'El teléfono es requerido';
                             if (v.trim().length < 7) return 'Mínimo 7 dígitos';
@@ -174,8 +175,12 @@ class _RegistroPageState extends State<RegistroPage> {
                           },
                         ),
                         const SizedBox(height: 16),
+
+                        // ✅ Hint cambiado
                         _buildCampoPassword(
-                          controller: _passwordController, label: 'Contraseña',
+                          controller: _passwordController,
+                          label: 'Contraseña',
+                          hint: 'Contraseña', // 
                           visible: _isPasswordVisible,
                           onToggle: () => setState(() => _isPasswordVisible = !_isPasswordVisible),
                           validator: (v) {
@@ -189,8 +194,12 @@ class _RegistroPageState extends State<RegistroPage> {
                         const SizedBox(height: 8),
                         _IndicadorFortaleza(password: _passwordController.text),
                         const SizedBox(height: 16),
+
+                        // ✅ Hint cambiado de •••••••• a texto normal
                         _buildCampoPassword(
-                          controller: _confirmPasswordController, label: 'Confirmar contraseña',
+                          controller: _confirmPasswordController,
+                          label: 'Confirmar contraseña',
+                          hint: 'Repite tu contraseña', // ✅ antes era ••••••••
                           visible: _isConfirmPasswordVisible,
                           onToggle: () => setState(() => _isConfirmPasswordVisible = !_isConfirmPasswordVisible),
                           validator: (v) {
@@ -200,7 +209,7 @@ class _RegistroPageState extends State<RegistroPage> {
                           },
                         ),
 
-                        // ── Dirección de entrega ✅ NUEVO ─────────
+                        // ── Dirección de entrega ──────────────────
                         const SizedBox(height: 24),
                         _seccionTitulo(Icons.location_on_outlined, 'Dirección de entrega'),
                         const SizedBox(height: 4),
@@ -212,7 +221,7 @@ class _RegistroPageState extends State<RegistroPage> {
                           label: 'Calle / Dirección',
                           hint: 'Ej: Cra 28 #10-13',
                           icono: Icons.home_outlined,
-                          validator: null, // opcional
+                          validator: null,
                         ),
                         const SizedBox(height: 16),
                         _buildCampo(
@@ -220,7 +229,7 @@ class _RegistroPageState extends State<RegistroPage> {
                           label: 'Ciudad',
                           hint: 'Ej: Sogamoso',
                           icono: Icons.location_city_outlined,
-                          validator: null, // opcional
+                          validator: null,
                         ),
                         const SizedBox(height: 20),
 
@@ -324,9 +333,13 @@ class _RegistroPageState extends State<RegistroPage> {
     );
   }
 
+  // ✅ Ahora recibe hint como parámetro
   Widget _buildCampoPassword({
-    required TextEditingController controller, required String label,
-    required bool visible, required VoidCallback onToggle,
+    required TextEditingController controller,
+    required String label,
+    required String hint, // ✅ NUEVO parámetro
+    required bool visible,
+    required VoidCallback onToggle,
     String? Function(String?)? validator,
   }) {
     return TextFormField(
@@ -334,7 +347,7 @@ class _RegistroPageState extends State<RegistroPage> {
       validator: validator,
       autovalidateMode: AutovalidateMode.onUserInteraction,
       onChanged: (_) => setState(() {}),
-      decoration: _decoracion(label, '••••••••', Icons.lock_outline).copyWith(
+      decoration: _decoracion(label, hint, Icons.lock_outline).copyWith(
         suffixIcon: IconButton(
           icon: Icon(visible ? Icons.visibility : Icons.visibility_off, color: Colors.grey[600]),
           onPressed: onToggle,

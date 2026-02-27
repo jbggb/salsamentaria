@@ -158,7 +158,7 @@ class _LoginPageState extends State<LoginPage> {
                             if (v.length < 6) return 'Mínimo 6 caracteres';
                             return null;
                           },
-                          decoration: _decoracion('Contraseña', '••••••••', Icons.lock_outline).copyWith(
+                          decoration: _decoracion('Contraseña', 'Contraseña', Icons.lock_outline).copyWith(
                             suffixIcon: IconButton(
                               icon: Icon(_isPasswordVisible ? Icons.visibility : Icons.visibility_off, color: Colors.grey[600]),
                               onPressed: () => setState(() => _isPasswordVisible = !_isPasswordVisible),
