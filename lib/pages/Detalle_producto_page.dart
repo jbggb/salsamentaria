@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'login_page.dart';
+import '../widgets/notificacion_carrito.dart';
 import '../widgets/carrito_animado_icon.dart';
 
 class DetalleProductoPage extends StatefulWidget {
@@ -42,6 +42,11 @@ class _DetalleProductoPageState extends State<DetalleProductoPage>
     with SingleTickerProviderStateMixin {
   int _cantidad = 1;
   int _carritoCount = 0;
+  
+  // ✅ Stock en tiempo real desde Firestore
+  int _stockActual = 0;
+  bool _cargandoStock = true;
+
   late TextEditingController _cantidadController;
   final GlobalKey _botonAgregarKey = GlobalKey();
   final GlobalKey _carritoFlotanteKey = GlobalKey();
@@ -54,6 +59,7 @@ class _DetalleProductoPageState extends State<DetalleProductoPage>
   void initState() {
     super.initState();
     _carritoCount = widget.totalCarrito;
+    _stockActual = widget.stock; // valor inicial mientras carga
     _cantidadController = TextEditingController(text: '1');
 
     _bounceCtrl = AnimationController(
@@ -71,6 +77,34 @@ class _DetalleProductoPageState extends State<DetalleProductoPage>
       TweenSequenceItem(tween: Tween(begin: -0.18, end: 0.18), weight: 40),
       TweenSequenceItem(tween: Tween(begin: 0.18, end: 0.0), weight: 40),
     ]).animate(CurvedAnimation(parent: _bounceCtrl, curve: Curves.easeOut));
+
+    // ✅ Escuchar stock en tiempo real
+    _escucharStock();
+  }
+
+  /// Suscribe al documento del producto para tener el stock siempre actualizado
+  void _escucharStock() {
+    FirebaseFirestore.instance
+        .collection('productos')
+        .doc(widget.idProducto)
+        .snapshots()
+        .listen((snap) {
+      if (!mounted) return;
+      if (snap.exists) {
+        final nuevoStock = (snap.data()?['stock'] as num?)?.toInt() ?? 0;
+        setState(() {
+          _stockActual = nuevoStock;
+          _cargandoStock = false;
+          // Si la cantidad seleccionada supera el stock, ajustarla
+          if (_cantidad > _stockActual && _stockActual > 0) {
+            _cantidad = _stockActual;
+            _cantidadController.text = '$_cantidad';
+          }
+        });
+      } else {
+        setState(() => _cargandoStock = false);
+      }
+    });
   }
 
   @override
@@ -80,7 +114,6 @@ class _DetalleProductoPageState extends State<DetalleProductoPage>
     super.dispose();
   }
 
-  // ── ABRIR VISOR ───────────────────────────────────────────
   void _abrirVisorImagen() {
     Navigator.push(
       context,
@@ -102,7 +135,7 @@ class _DetalleProductoPageState extends State<DetalleProductoPage>
               widget.precio,
               widget.idProducto,
               imagen: widget.imagen,
-              categoria: widget.categoria, // ✅ NUEVO
+              categoria: widget.categoria,
             );
             if (mounted) setState(() => _carritoCount += cantidadVisor);
           },
@@ -119,7 +152,6 @@ class _DetalleProductoPageState extends State<DetalleProductoPage>
     );
   }
 
-  // ── ANIMACIÓN VUELO DESDE BOTÓN PRINCIPAL ─────────────────
   void _lanzarAnimacion() {
     final RenderBox? box =
         _botonAgregarKey.currentContext?.findRenderObject() as RenderBox?;
@@ -157,75 +189,56 @@ class _DetalleProductoPageState extends State<DetalleProductoPage>
     overlay.insert(entry);
   }
 
-  // ── AGREGAR AL CARRITO ────────────────────────────────────
   void _agregarAlCarrito() {
     if (!widget.estaLogueado) {
-      ScaffoldMessenger.of(context).hideCurrentSnackBar();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Row(children: [
-            Icon(Icons.lock, color: Colors.white, size: 16),
-            SizedBox(width: 8),
-            Expanded(child: Text('Inicia sesión para agregar al carrito',
-                style: TextStyle(fontSize: 13))),
-          ]),
-          backgroundColor: const Color(0xFFE65100),
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-          duration: const Duration(seconds: 3),
-          margin: const EdgeInsets.all(16),
-        ),
+      _mostrarSnackBar(
+        'Inicia sesión para agregar al carrito',
+        Icons.lock,
+        const Color(0xFFE65100),
       );
       return;
     }
 
-    // ── VALIDAR STOCK ──────────────────────────────────────
-    if (widget.stock == 0) {
-      ScaffoldMessenger.of(context).hideCurrentSnackBar();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Row(children: [
-            Icon(Icons.remove_shopping_cart, color: Colors.white, size: 16),
-            SizedBox(width: 8),
-            Expanded(child: Text('Este producto no tiene stock disponible',
-                style: TextStyle(fontSize: 13))),
-          ]),
-          backgroundColor: Colors.red,
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-          duration: const Duration(seconds: 3),
-          margin: const EdgeInsets.all(16),
-        ),
+    // ✅ Usar _stockActual (tiempo real) en lugar de widget.stock
+    if (_stockActual == 0) {
+      _mostrarSnackBar(
+        'Este producto no tiene stock disponible',
+        Icons.remove_shopping_cart,
+        Colors.red,
       );
       return;
     }
 
-    if (widget.stock > 0 && _cantidad > widget.stock) {
-      ScaffoldMessenger.of(context).hideCurrentSnackBar();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Row(children: [
-            const Icon(Icons.warning, color: Colors.white, size: 16),
-            const SizedBox(width: 8),
-            Expanded(child: Text('Solo hay ${widget.stock} unidades disponibles',
-                style: const TextStyle(fontSize: 13))),
-          ]),
-          backgroundColor: Colors.orange,
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-          duration: const Duration(seconds: 3),
-          margin: const EdgeInsets.all(16),
-        ),
+    if (_cantidad > _stockActual) {
+      _mostrarSnackBar(
+        'Solo hay $_stockActual unidades disponibles',
+        Icons.warning,
+        Colors.orange,
       );
       setState(() {
-        _cantidad = widget.stock;
-        _cantidadController.text = '${widget.stock}';
+        _cantidad = _stockActual;
+        _cantidadController.text = '$_stockActual';
       });
       return;
     }
 
-    widget.alAgregar(widget.nombre, _cantidad, widget.precio,
-        widget.idProducto, imagen: widget.imagen, categoria: widget.categoria); // ✅ NUEVO
+    widget.alAgregar(
+      widget.nombre,
+      _cantidad,
+      widget.precio,
+      widget.idProducto,
+      imagen: widget.imagen,
+      categoria: widget.categoria,
+    );
+
+    // ✅ Notificación estilo Temu
+    NotificacionCarrito.mostrar(
+      context,
+      nombre: widget.nombre,
+      imagen: widget.imagen,
+      cantidad: _cantidad,
+    );
+
     setState(() {
       _carritoCount += _cantidad;
       _cantidad = 1;
@@ -233,7 +246,27 @@ class _DetalleProductoPageState extends State<DetalleProductoPage>
     });
   }
 
-  // ── BUILD IMAGEN ──────────────────────────────────────────
+  void _mostrarSnackBar(String mensaje, IconData icono, Color color) {
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Row(children: [
+          Icon(icono, color: Colors.white, size: 16),
+          const SizedBox(width: 8),
+          Expanded(
+              child: Text(mensaje,
+                  style: const TextStyle(fontSize: 13))),
+        ]),
+        backgroundColor: color,
+        behavior: SnackBarBehavior.floating,
+        shape:
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        duration: const Duration(seconds: 3),
+        margin: const EdgeInsets.all(16),
+      ),
+    );
+  }
+
   Widget _buildImagen(String imagen) {
     final esUrl =
         imagen.startsWith('http://') || imagen.startsWith('https://');
@@ -254,7 +287,8 @@ class _DetalleProductoPageState extends State<DetalleProductoPage>
         errorBuilder: (_, __, ___) => Container(
             color: Colors.grey[100],
             child: Center(
-                child: Icon(Icons.image, size: 60, color: Colors.grey[400]))),
+                child:
+                    Icon(Icons.image, size: 60, color: Colors.grey[400]))),
       );
     }
     return Image.asset(
@@ -265,7 +299,8 @@ class _DetalleProductoPageState extends State<DetalleProductoPage>
       errorBuilder: (_, __, ___) => Container(
           color: Colors.grey[100],
           child: Center(
-              child: Icon(Icons.image, size: 60, color: Colors.grey[400]))),
+              child:
+                  Icon(Icons.image, size: 60, color: Colors.grey[400]))),
     );
   }
 
@@ -324,16 +359,16 @@ class _DetalleProductoPageState extends State<DetalleProductoPage>
                 clipBehavior: Clip.none,
                 children: [
                   const Center(
-                    child: Icon(Icons.shopping_cart,
-                        color: Colors.white, size: 26),
+                    child:
+                        Icon(Icons.shopping_cart, color: Colors.white, size: 26),
                   ),
                   if (_carritoCount > 0)
                     Positioned(
                       top: -4,
                       right: -4,
                       child: Container(
-                        constraints: const BoxConstraints(
-                            minWidth: 20, minHeight: 20),
+                        constraints:
+                            const BoxConstraints(minWidth: 20, minHeight: 20),
                         padding:
                             const EdgeInsets.symmetric(horizontal: 4),
                         decoration: BoxDecoration(
@@ -344,8 +379,8 @@ class _DetalleProductoPageState extends State<DetalleProductoPage>
                           borderRadius: _carritoCount >= 10
                               ? BorderRadius.circular(10)
                               : null,
-                          border: Border.all(
-                              color: Colors.white, width: 1.5),
+                          border:
+                              Border.all(color: Colors.white, width: 1.5),
                         ),
                         alignment: Alignment.center,
                         child: Text('$_carritoCount',
@@ -374,6 +409,71 @@ class _DetalleProductoPageState extends State<DetalleProductoPage>
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  // ✅ Widget del indicador de stock (usa _stockActual en tiempo real)
+  Widget _buildIndicadorStock() {
+    if (_cargandoStock) {
+      return Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          border: Border.all(color: Colors.grey[200]!),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: const Center(
+          child: SizedBox(
+            width: 20,
+            height: 20,
+            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.teal),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        border: Border.all(color: Colors.grey[200]!),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Column(children: [
+            Icon(Icons.inventory_2_outlined,
+                color: _stockActual > 0 ? Colors.teal : Colors.red,
+                size: 22),
+            const SizedBox(height: 4),
+            Text(
+              _stockActual > 0 ? 'Disponible' : 'Sin stock',
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.bold,
+                color: _stockActual > 0 ? Colors.black87 : Colors.red,
+              ),
+            ),
+            Text(
+              _stockActual > 10
+                  ? '$_stockActual unidades'
+                  : _stockActual > 0
+                      ? '¡Solo $_stockActual quedan!'
+                      : 'Agotado',
+              style: TextStyle(
+                fontSize: 10,
+                color: _stockActual > 10
+                    ? Colors.grey[500]
+                    : _stockActual > 0
+                        ? Colors.orange
+                        : Colors.red,
+                fontWeight: _stockActual <= 10
+                    ? FontWeight.bold
+                    : FontWeight.normal,
+              ),
+            ),
+          ]),
+        ],
       ),
     );
   }
@@ -467,8 +567,7 @@ class _DetalleProductoPageState extends State<DetalleProductoPage>
                             decoration: BoxDecoration(
                               color: Colors.teal.shade50,
                               borderRadius: BorderRadius.circular(20),
-                              border:
-                                  Border.all(color: Colors.teal.shade200),
+                              border: Border.all(color: Colors.teal.shade200),
                             ),
                             child: Text(widget.categoria,
                                 style: TextStyle(
@@ -483,8 +582,7 @@ class _DetalleProductoPageState extends State<DetalleProductoPage>
                                 fontWeight: FontWeight.bold,
                                 color: Colors.black87)),
                         const SizedBox(height: 8),
-                        Text(
-                            'S/ ${widget.precio.toStringAsFixed(2)}',
+                        Text('S/ ${widget.precio.toStringAsFixed(2)}',
                             style: const TextStyle(
                                 fontSize: 22,
                                 fontWeight: FontWeight.bold,
@@ -498,50 +596,10 @@ class _DetalleProductoPageState extends State<DetalleProductoPage>
                                   height: 1.6)),
                           const SizedBox(height: 16),
                         ],
-                        Container(
-                          padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(
-                            border: Border.all(color: Colors.grey[200]!),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Column(children: [
-                                Icon(Icons.inventory_2_outlined,
-                                    color: widget.stock > 0 ? Colors.teal : Colors.red,
-                                    size: 22),
-                                const SizedBox(height: 4),
-                                Text(
-                                  widget.stock > 0 ? 'Disponible' : 'Sin stock',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.bold,
-                                    color: widget.stock > 0 ? Colors.black87 : Colors.red,
-                                  ),
-                                ),
-                                Text(
-                                  widget.stock > 10
-                                      ? '${widget.stock} unidades'
-                                      : widget.stock > 0
-                                          ? '¡Solo ${widget.stock} quedan!'
-                                          : 'Agotado',
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    color: widget.stock > 10
-                                        ? Colors.grey[500]
-                                        : widget.stock > 0
-                                            ? Colors.orange
-                                            : Colors.red,
-                                    fontWeight: widget.stock <= 10
-                                        ? FontWeight.bold
-                                        : FontWeight.normal,
-                                  ),
-                                ),
-                              ]),
-                            ],
-                          ),
-                        ),
+
+                        // ✅ Indicador de stock en tiempo real
+                        _buildIndicadorStock(),
+
                         const SizedBox(height: 20),
                         Row(children: [
                           const Text('Cantidad:',
@@ -564,7 +622,8 @@ class _DetalleProductoPageState extends State<DetalleProductoPage>
                             height: 44,
                             margin: const EdgeInsets.symmetric(horizontal: 10),
                             decoration: BoxDecoration(
-                              border: Border.all(color: Colors.teal, width: 1.5),
+                              border: Border.all(
+                                  color: Colors.teal, width: 1.5),
                               borderRadius: BorderRadius.circular(10),
                             ),
                             alignment: Alignment.center,
@@ -574,7 +633,8 @@ class _DetalleProductoPageState extends State<DetalleProductoPage>
                               textAlign: TextAlign.center,
                               textAlignVertical: TextAlignVertical.center,
                               style: const TextStyle(
-                                  fontSize: 18, fontWeight: FontWeight.bold),
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.bold),
                               inputFormatters: [
                                 FilteringTextInputFormatter.digitsOnly
                               ],
@@ -589,12 +649,11 @@ class _DetalleProductoPageState extends State<DetalleProductoPage>
                                 if (n != null && n >= 1)
                                   setState(() => _cantidad = n);
                               },
-                              onTap: () =>
-                                  _cantidadController.selection =
-                                      TextSelection(
-                                          baseOffset: 0,
-                                          extentOffset:
-                                              _cantidadController.text.length),
+                              onTap: () => _cantidadController.selection =
+                                  TextSelection(
+                                      baseOffset: 0,
+                                      extentOffset:
+                                          _cantidadController.text.length),
                               onSubmitted: (v) {
                                 final n = int.tryParse(v);
                                 if (n == null || n < 1) {
@@ -608,6 +667,16 @@ class _DetalleProductoPageState extends State<DetalleProductoPage>
                             icono: Icons.add,
                             color: Colors.teal,
                             onTap: () {
+                              // ✅ No permitir agregar más del stock disponible
+                              if (_stockActual > 0 &&
+                                  _cantidad >= _stockActual) {
+                                _mostrarSnackBar(
+                                  'Solo hay $_stockActual unidades disponibles',
+                                  Icons.warning,
+                                  Colors.orange,
+                                );
+                                return;
+                              }
                               setState(() => _cantidad++);
                               _cantidadController.text = '$_cantidad';
                             },
@@ -636,14 +705,12 @@ class _DetalleProductoPageState extends State<DetalleProductoPage>
               ],
             ),
 
-            // ── CARRITO FLOTANTE ──────────────────────────
             Positioned(
               right: 12,
               bottom: 100,
               child: _carritoFlotante(),
             ),
 
-            // ── BARRA INFERIOR ────────────────────────────
             Positioned(
               bottom: 0,
               left: 0,
@@ -662,19 +729,23 @@ class _DetalleProductoPageState extends State<DetalleProductoPage>
                 child: GestureDetector(
                   key: _botonAgregarKey,
                   onTap: () {
-                    _lanzarAnimacion();
+                    if (_stockActual > 0) _lanzarAnimacion();
                     _agregarAlCarrito();
                   },
-                  child: Container(
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
                     height: 56,
                     decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [Color(0xFF26A69A), Color(0xFF00695C)],
+                      gradient: LinearGradient(
+                        colors: _stockActual > 0
+                            ? const [Color(0xFF26A69A), Color(0xFF00695C)]
+                            : [Colors.grey.shade400, Colors.grey.shade600],
                       ),
                       borderRadius: BorderRadius.circular(16),
                       boxShadow: [
                         BoxShadow(
-                            color: Colors.teal.withOpacity(0.35),
+                            color: (_stockActual > 0 ? Colors.teal : Colors.grey)
+                                .withOpacity(0.35),
                             blurRadius: 12,
                             offset: const Offset(0, 4))
                       ],
@@ -682,30 +753,41 @@ class _DetalleProductoPageState extends State<DetalleProductoPage>
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const Icon(Icons.shopping_cart,
-                            color: Colors.white, size: 22),
-                        const SizedBox(width: 10),
-                        const Text('¡Agregar al carrito!',
-                            style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold)),
-                        const SizedBox(width: 10),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 12, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withOpacity(0.22),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Text(
-                            'S/ ${(widget.precio * _cantidad).toStringAsFixed(2)}',
-                            style: const TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 14),
-                          ),
+                        Icon(
+                          _stockActual > 0
+                              ? Icons.shopping_cart
+                              : Icons.remove_shopping_cart,
+                          color: Colors.white,
+                          size: 22,
                         ),
+                        const SizedBox(width: 10),
+                        Text(
+                          _stockActual > 0
+                              ? '¡Agregar al carrito!'
+                              : 'Sin stock disponible',
+                          style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold),
+                        ),
+                        if (_stockActual > 0) ...[
+                          const SizedBox(width: 10),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withOpacity(0.22),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Text(
+                              'S/ ${(widget.precio * _cantidad).toStringAsFixed(2)}',
+                              style: const TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 14),
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                   ),
@@ -834,8 +916,9 @@ class _VisorImagenCompletaState extends State<_VisorImagenCompleta>
           content: const Row(children: [
             Icon(Icons.lock, color: Colors.white, size: 16),
             SizedBox(width: 8),
-            Expanded(child: Text('Inicia sesión para agregar al carrito',
-                style: TextStyle(fontSize: 13))),
+            Expanded(
+                child: Text('Inicia sesión para agregar al carrito',
+                    style: TextStyle(fontSize: 13))),
           ]),
           backgroundColor: const Color(0xFFE65100),
           behavior: SnackBarBehavior.floating,
@@ -854,6 +937,13 @@ class _VisorImagenCompletaState extends State<_VisorImagenCompleta>
       _cantidad = 1;
     });
     widget.onAgregar(cantidadActual);
+
+    // ✅ Notificación estilo Temu
+    NotificacionCarrito.mostrar(
+      context,
+      nombre: widget.nombre,
+      cantidad: cantidadActual,
+    );
   }
 
   Widget _buildImagen() {
@@ -899,8 +989,7 @@ class _VisorImagenCompletaState extends State<_VisorImagenCompleta>
                   border: Border.all(
                       color: Colors.white.withOpacity(0.2), width: 1),
                 ),
-                child:
-                    const Icon(Icons.close, color: Colors.white, size: 22),
+                child: const Icon(Icons.close, color: Colors.white, size: 22),
               ),
             ),
           ),
@@ -1220,7 +1309,8 @@ class _AnimacionVueloState extends State<_AnimacionVuelo>
     _escala = TweenSequence<double>([
       TweenSequenceItem(tween: Tween(begin: 1.0, end: 1.15), weight: 10),
       TweenSequenceItem(tween: Tween(begin: 1.15, end: 0.1), weight: 90),
-    ]).animate(CurvedAnimation(parent: _controller, curve: Curves.easeIn));
+    ]).animate(
+        CurvedAnimation(parent: _controller, curve: Curves.easeIn));
     _opacidad = Tween<double>(begin: 1.0, end: 0.0).animate(
         CurvedAnimation(
             parent: _controller,
@@ -1242,8 +1332,8 @@ class _AnimacionVueloState extends State<_AnimacionVuelo>
       animation: _controller,
       builder: (_, __) {
         final t = _progreso.value;
-        final dx = widget.origen.dx +
-            (widget.destino.dx - widget.origen.dx) * t;
+        final dx =
+            widget.origen.dx + (widget.destino.dx - widget.origen.dx) * t;
         const arcAltura = 160.0;
         final dy = widget.origen.dy +
             (widget.destino.dy - widget.origen.dy) * t -
@@ -1302,7 +1392,8 @@ class _SeccionRecomendados extends StatelessWidget {
   final String idActual;
   final bool estaLogueado;
   final VoidCallback onLogin;
-  final Function(String, int, double, String, {String imagen, String categoria}) alAgregar;
+  final Function(String, int, double, String,
+      {String imagen, String categoria}) alAgregar;
   final int totalCarrito;
   final VoidCallback? onIrAlCarrito;
 
@@ -1326,7 +1417,8 @@ class _SeccionRecomendados extends StatelessWidget {
           height: double.infinity,
           errorBuilder: (_, __, ___) => Container(
               color: Colors.grey[100],
-              child: Icon(Icons.image, color: Colors.grey[400], size: 40)));
+              child:
+                  Icon(Icons.image, color: Colors.grey[400], size: 40)));
     }
     return Image.asset(imagen,
         fit: BoxFit.cover,
@@ -1334,7 +1426,8 @@ class _SeccionRecomendados extends StatelessWidget {
         height: double.infinity,
         errorBuilder: (_, __, ___) => Container(
             color: Colors.grey[100],
-            child: Icon(Icons.image, color: Colors.grey[400], size: 40)));
+            child:
+                Icon(Icons.image, color: Colors.grey[400], size: 40)));
   }
 
   @override
@@ -1378,19 +1471,21 @@ class _SeccionRecomendados extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 itemCount: lista.length,
                 itemBuilder: (context, i) {
-                  final data = lista[i].data() as Map<String, dynamic>;
+                  final data =
+                      lista[i].data() as Map<String, dynamic>;
                   final id = lista[i].id;
                   final nombre = data['nombre'] ?? '';
                   final precio = (data['precio'] ?? 0).toDouble();
                   final subtexto = data['subtexto'] ?? '';
                   final imagen = data['imagen'] ?? 'assets/logo.png';
                   final cat = data['categoria'] ?? '';
+                  final stock = (data['stock'] ?? 0) as int;
                   return GestureDetector(
                     onTap: () => Navigator.pushReplacement(
                       context,
                       MaterialPageRoute(
                         builder: (_) => DetalleProductoPage(
-                          stock: (data['stock'] ?? 0) as int,
+                          stock: stock,
                           idProducto: id,
                           nombre: nombre,
                           precio: precio,
@@ -1441,11 +1536,34 @@ class _SeccionRecomendados extends StatelessWidget {
                                     maxLines: 2,
                                     overflow: TextOverflow.ellipsis),
                                 const SizedBox(height: 6),
-                                Text('S/ ${precio.toStringAsFixed(2)}',
-                                    style: const TextStyle(
-                                        color: Colors.teal,
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 14)),
+                                Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Text(
+                                        'S/ ${precio.toStringAsFixed(2)}',
+                                        style: const TextStyle(
+                                            color: Colors.teal,
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 14)),
+                                    if (stock == 0)
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 5, vertical: 2),
+                                        decoration: BoxDecoration(
+                                          color: Colors.red.shade50,
+                                          borderRadius:
+                                              BorderRadius.circular(4),
+                                        ),
+                                        child: Text('Agotado',
+                                            style: TextStyle(
+                                                fontSize: 9,
+                                                color: Colors.red.shade700,
+                                                fontWeight:
+                                                    FontWeight.bold)),
+                                      ),
+                                  ],
+                                ),
                               ],
                             ),
                           ),

@@ -78,7 +78,6 @@ class _PerfilPageState extends State<PerfilPage> {
     _cargarDatos();
   }
 
-  // ✅ FUSIÓN: abrir pantalla de gestión de direcciones
   void _abrirDirecciones() async {
     final direcciones =
         List<Map<String, dynamic>>.from(_datosUsuario?['direcciones'] ?? []);
@@ -94,53 +93,6 @@ class _PerfilPageState extends State<PerfilPage> {
         ),
       ),
     );
-  }
-
-  // ✅ Tu versión: eliminar cuenta permanentemente
-  Future<void> _eliminarCuenta() async {
-    final confirmar = await showDialog<bool>(
-      context: context,
-      builder: (_) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text('Eliminar cuenta',
-            style: TextStyle(color: Colors.red)),
-        content: const Text(
-            '¿Estás seguro? Esta acción es permanente y no se puede deshacer.'),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Cancelar')),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(context, true),
-            style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.red,
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8))),
-            child: const Text('Eliminar'),
-          ),
-        ],
-      ),
-    );
-
-    if (confirmar == true) {
-      final resultado = await AuthService.eliminarCuenta();
-      if (!mounted) return;
-      if (resultado.exitoso) {
-        setState(() { _datosUsuario = null; });
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-              content: Text(resultado.mensaje),
-              backgroundColor: Colors.green),
-        );
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-              content: Text(resultado.mensaje),
-              backgroundColor: Colors.red),
-        );
-      }
-    }
   }
 
   @override
@@ -189,7 +141,6 @@ class _PerfilPageState extends State<PerfilPage> {
 
                 if (estaLogueado) ...[
                   const SizedBox(height: 20),
-                  // ✅ FUSIÓN: Mis Direcciones ahora funcional con contador
                   _buildOption(
                     Icons.location_on_outlined,
                     'Mis Direcciones',
@@ -208,9 +159,6 @@ class _PerfilPageState extends State<PerfilPage> {
                   const SizedBox(height: 8),
                   _buildOption(Icons.logout, 'Cerrar sesión',
                       color: Colors.red, onTap: _cerrarSesion),
-                  // ✅ Tu versión: opción de eliminar cuenta
-                  _buildOption(Icons.delete_forever, 'Eliminar cuenta',
-                      color: Colors.red, onTap: _eliminarCuenta),
                 ],
               ],
             ),
@@ -325,7 +273,6 @@ class _PerfilPageState extends State<PerfilPage> {
     );
   }
 
-  // ✅ FUSIÓN: _buildOption ahora acepta subtitulo opcional
   Widget _buildOption(IconData icon, String title,
       {VoidCallback? onTap, Color? color, String? subtitulo}) {
     return Container(
@@ -436,7 +383,7 @@ class _DireccionesPageState extends State<_DireccionesPage> {
         } else {
           _direcciones.add({
             ...resultado,
-            'principal': _direcciones.isEmpty, // primera = principal automáticamente
+            'principal': _direcciones.isEmpty,
           });
         }
       });
@@ -473,7 +420,6 @@ class _DireccionesPageState extends State<_DireccionesPage> {
     if (confirmar == true) {
       final eraPrincipal = _direcciones[index]['principal'] == true;
       setState(() => _direcciones.removeAt(index));
-      // Si se eliminó la principal, la primera pasa a ser principal
       if (eraPrincipal && _direcciones.isNotEmpty) {
         _direcciones[0]['principal'] = true;
       }

@@ -5,6 +5,7 @@ import '../widgets/tarjeta_producto.dart';
 import '../services/categoria_service.dart';
 import 'login_page.dart';
 import 'detalle_producto_page.dart';
+import '../widgets/notificacion_carrito.dart';
 
 class CatalogoPage extends StatefulWidget {
   final int totalCarrito;
@@ -91,20 +92,20 @@ class _CatalogoPageState extends State<CatalogoPage> {
                 final imagen = data['imagen'] ?? 'assets/logo.png';
                 final idProducto = productos[index].id;
                 final categoria = (data['categoria'] ?? '') as String;
-                final stock = (data['stock'] ?? 0) as int; // ✅ NUEVO
+                final stock = (data['stock'] ?? 0) as int;
 
                 return TarjetaProducto(
                   nombre: nombre,
                   precio: precio,
                   subtexto: subtexto,
                   imagen: imagen,
-                  stock: stock, // ✅ NUEVO
+                  stock: stock,
                   onTap: () {
                     Navigator.push(
                       context,
                       MaterialPageRoute(
                         builder: (_) => DetalleProductoPage(
-                          stock: stock, // ✅ usar variable
+                          stock: stock,
                           idProducto: idProducto,
                           nombre: nombre,
                           precio: precio,
@@ -115,13 +116,14 @@ class _CatalogoPageState extends State<CatalogoPage> {
                           onLogin: widget.onLogin,
                           alAgregar: widget.alAgregar,
                           onIrAlCarrito: widget.onIrAlCarrito,
-                          totalCarrito: widget.totalCarrito, // ✅ CORRECCIÓN
+                          totalCarrito: widget.totalCarrito,
                         ),
                       ),
                     );
                   },
                   onAdd: (cantidad) {
                     if (!widget.estaLogueadoNotifier.value) {
+                      // ✅ Error de login sigue como SnackBar (es un error, no confirmación)
                       ScaffoldMessenger.of(context).hideCurrentSnackBar();
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
@@ -129,37 +131,42 @@ class _CatalogoPageState extends State<CatalogoPage> {
                             children: [
                               Icon(Icons.lock, color: Colors.white, size: 16),
                               SizedBox(width: 8),
-                              Expanded(child: Text('Inicia sesión para agregar al carrito',
-                                  style: TextStyle(fontSize: 13))),
+                              Expanded(
+                                  child: Text(
+                                      'Inicia sesión para agregar al carrito',
+                                      style: TextStyle(fontSize: 13))),
                             ],
                           ),
                           backgroundColor: const Color(0xFFE65100),
                           behavior: SnackBarBehavior.floating,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10)),
                           duration: const Duration(seconds: 3),
                           margin: const EdgeInsets.all(16),
                         ),
                       );
-
                       return;
                     }
 
-                    // ✅ NUEVO: Validar stock
+                    // ✅ Sin stock → SnackBar de error
                     if (stock <= 0) {
                       ScaffoldMessenger.of(context).hideCurrentSnackBar();
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
                           content: const Row(
                             children: [
-                              Icon(Icons.inventory_2, color: Colors.white, size: 16),
+                              Icon(Icons.inventory_2,
+                                  color: Colors.white, size: 16),
                               SizedBox(width: 8),
-                              Expanded(child: Text('Producto sin stock disponible',
-                                  style: TextStyle(fontSize: 13))),
+                              Expanded(
+                                  child: Text('Producto sin stock disponible',
+                                      style: TextStyle(fontSize: 13))),
                             ],
                           ),
                           backgroundColor: Colors.red,
                           behavior: SnackBarBehavior.floating,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10)),
                           duration: const Duration(seconds: 3),
                           margin: const EdgeInsets.all(16),
                         ),
@@ -167,21 +174,26 @@ class _CatalogoPageState extends State<CatalogoPage> {
                       return;
                     }
 
+                    // ✅ Cantidad excede stock → SnackBar de advertencia
                     if (cantidad > stock) {
                       ScaffoldMessenger.of(context).hideCurrentSnackBar();
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
                           content: Row(
                             children: [
-                              const Icon(Icons.warning, color: Colors.white, size: 16),
+                              const Icon(Icons.warning,
+                                  color: Colors.white, size: 16),
                               const SizedBox(width: 8),
-                              Expanded(child: Text('Solo hay $stock unidades disponibles',
-                                  style: const TextStyle(fontSize: 13))),
+                              Expanded(
+                                  child: Text(
+                                      'Solo hay $stock unidades disponibles',
+                                      style: const TextStyle(fontSize: 13))),
                             ],
                           ),
                           backgroundColor: Colors.orange,
                           behavior: SnackBarBehavior.floating,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10)),
                           duration: const Duration(seconds: 3),
                           margin: const EdgeInsets.all(16),
                         ),
@@ -189,27 +201,15 @@ class _CatalogoPageState extends State<CatalogoPage> {
                       return;
                     }
 
+                    // ✅ Éxito → Notificación estilo Temu
                     widget.alAgregar(nombre, cantidad, precio, idProducto,
                         imagen: imagen, categoria: categoria);
-                    ScaffoldMessenger.of(context).hideCurrentSnackBar();
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Row(
-                          children: [
-                            const Icon(Icons.check_circle,
-                                color: Colors.white, size: 18),
-                            const SizedBox(width: 8),
-                            Expanded(
-                                child: Text(
-                                    '$cantidad × $nombre agregado al carrito')),
-                          ],
-                        ),
-                        backgroundColor: Colors.teal,
-                        behavior: SnackBarBehavior.floating,
-                        shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10)),
-                        duration: const Duration(seconds: 2),
-                      ),
+
+                    NotificacionCarrito.mostrar(
+                      context,
+                      nombre: nombre,
+                      imagen: imagen,
+                      cantidad: cantidad,
                     );
                   },
                 );
@@ -333,7 +333,6 @@ class _CatalogoPageState extends State<CatalogoPage> {
       ),
       body: Column(
         children: [
-          // STREAMBUILDER PARA CATEGORÍAS EN TIEMPO REAL
           StreamBuilder<List<Map<String, dynamic>>>(
             stream: _categoriaService.obtenerCategoriasStream(),
             builder: (context, snapshot) {
@@ -380,8 +379,6 @@ class _CatalogoPageState extends State<CatalogoPage> {
               );
             },
           ),
-
-          // GRID DE PRODUCTOS DESDE FIREBASE
           Expanded(
             child: StreamBuilder<QuerySnapshot>(
               stream: FirebaseFirestore.instance
@@ -414,7 +411,6 @@ class _CatalogoPageState extends State<CatalogoPage> {
 
                 var productos = snapshot.data!.docs;
 
-                // Filtrar por categoría
                 if (categoriaSeleccionada != "Todos") {
                   productos = productos.where((doc) {
                     final data = doc.data() as Map<String, dynamic>;
@@ -422,7 +418,6 @@ class _CatalogoPageState extends State<CatalogoPage> {
                   }).toList();
                 }
 
-                // Filtrar por búsqueda
                 if (_searchController.text.isNotEmpty) {
                   final query = _searchController.text.toLowerCase();
                   productos = productos.where((doc) {
@@ -464,8 +459,7 @@ class _CatalogoPageState extends State<CatalogoPage> {
           color: estaSeleccionado ? null : Colors.grey[100],
           borderRadius: BorderRadius.circular(30),
           border: Border.all(
-            color:
-                estaSeleccionado ? Colors.teal : Colors.grey.shade200,
+            color: estaSeleccionado ? Colors.teal : Colors.grey.shade200,
             width: estaSeleccionado ? 2 : 1,
           ),
           boxShadow: estaSeleccionado
@@ -484,16 +478,13 @@ class _CatalogoPageState extends State<CatalogoPage> {
             Icon(
               icono,
               size: 20,
-              color:
-                  estaSeleccionado ? Colors.white : Colors.grey[700],
+              color: estaSeleccionado ? Colors.white : Colors.grey[700],
             ),
             const SizedBox(width: 8),
             Text(
               texto,
               style: TextStyle(
-                color: estaSeleccionado
-                    ? Colors.white
-                    : Colors.grey[800],
+                color: estaSeleccionado ? Colors.white : Colors.grey[800],
                 fontWeight: FontWeight.w600,
                 fontSize: 14,
               ),
