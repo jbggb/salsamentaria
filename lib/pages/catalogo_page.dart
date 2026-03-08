@@ -5,7 +5,6 @@ import '../widgets/tarjeta_producto.dart';
 import '../services/categoria_service.dart';
 import 'login_page.dart';
 import 'detalle_producto_page.dart';
-import '../widgets/notificacion_carrito.dart';
 
 class CatalogoPage extends StatefulWidget {
   final int totalCarrito;
@@ -37,15 +36,33 @@ class _CatalogoPageState extends State<CatalogoPage> {
   String categoriaSeleccionada = "Todos";
   final CategoriaService _categoriaService = CategoriaService();
 
+  // ── ÍCONOS POR CATEGORÍA ─────────────────────────────────────
+  // Busca por nombre en minúsculas para mayor compatibilidad
   IconData _obtenerIcono(String categoria) {
-    const Map<String, IconData> iconosPorCategoria = {
-      'Todos': Icons.grid_view,
-      'Harinas': Icons.bakery_dining,
-      'Lácteos': Icons.water_drop,
-      'Desechables': Icons.restaurant,
-      'Salsas': Icons.liquor,
-    };
-    return iconosPorCategoria[categoria] ?? Icons.category;
+    final key = categoria.toLowerCase().trim();
+    if (key == 'todos') return Icons.grid_view_rounded;
+    if (key.contains('harina')) return Icons.grain;
+    if (key.contains('lácteo') || key.contains('lacteo')) return Icons.water_drop;
+    if (key.contains('desechable')) return Icons.takeout_dining;
+    if (key.contains('salsa')) return Icons.set_meal;
+    if (key.contains('pan') || key.contains('panes')) return Icons.bakery_dining;
+    if (key.contains('carne') || key.contains('frías') || key.contains('frias')) return Icons.kebab_dining;
+    if (key.contains('bebida')) return Icons.local_drink;
+    return Icons.category_rounded;
+  }
+
+  // ── COLOR POR CATEGORÍA ───────────────────────────────────────
+  Color _obtenerColor(String categoria) {
+    final key = categoria.toLowerCase().trim();
+    if (key == 'todos') return Colors.teal;
+    if (key.contains('harina')) return const Color(0xFFD4830A);   // naranja tostado
+    if (key.contains('lácteo') || key.contains('lacteo')) return const Color(0xFF1976D2); // azul
+    if (key.contains('desechable')) return const Color(0xFF7B1FA2); // morado
+    if (key.contains('salsa')) return const Color(0xFFC62828);     // rojo
+    if (key.contains('pan') || key.contains('panes')) return const Color(0xFFE65100); // naranja
+    if (key.contains('carne') || key.contains('frías') || key.contains('frias')) return const Color(0xFF880E4F); // rosa oscuro
+    if (key.contains('bebida')) return const Color(0xFF00838F);    // cian
+    return Colors.grey.shade700;
   }
 
   void _filtrarPorCategoria(String categoria) {
@@ -92,20 +109,18 @@ class _CatalogoPageState extends State<CatalogoPage> {
                 final imagen = data['imagen'] ?? 'assets/logo.png';
                 final idProducto = productos[index].id;
                 final categoria = (data['categoria'] ?? '') as String;
-                final stock = (data['stock'] ?? 0) as int;
 
                 return TarjetaProducto(
                   nombre: nombre,
                   precio: precio,
                   subtexto: subtexto,
                   imagen: imagen,
-                  stock: stock,
                   onTap: () {
                     Navigator.push(
                       context,
                       MaterialPageRoute(
                         builder: (_) => DetalleProductoPage(
-                          stock: stock,
+                          stock: (data['stock'] ?? 0) as int,
                           idProducto: idProducto,
                           nombre: nombre,
                           precio: precio,
@@ -123,7 +138,6 @@ class _CatalogoPageState extends State<CatalogoPage> {
                   },
                   onAdd: (cantidad) {
                     if (!widget.estaLogueadoNotifier.value) {
-                      // ✅ Error de login sigue como SnackBar (es un error, no confirmación)
                       ScaffoldMessenger.of(context).hideCurrentSnackBar();
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
@@ -147,69 +161,27 @@ class _CatalogoPageState extends State<CatalogoPage> {
                       );
                       return;
                     }
-
-                    // ✅ Sin stock → SnackBar de error
-                    if (stock <= 0) {
-                      ScaffoldMessenger.of(context).hideCurrentSnackBar();
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: const Row(
-                            children: [
-                              Icon(Icons.inventory_2,
-                                  color: Colors.white, size: 16),
-                              SizedBox(width: 8),
-                              Expanded(
-                                  child: Text('Producto sin stock disponible',
-                                      style: TextStyle(fontSize: 13))),
-                            ],
-                          ),
-                          backgroundColor: Colors.red,
-                          behavior: SnackBarBehavior.floating,
-                          shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(10)),
-                          duration: const Duration(seconds: 3),
-                          margin: const EdgeInsets.all(16),
-                        ),
-                      );
-                      return;
-                    }
-
-                    // ✅ Cantidad excede stock → SnackBar de advertencia
-                    if (cantidad > stock) {
-                      ScaffoldMessenger.of(context).hideCurrentSnackBar();
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Row(
-                            children: [
-                              const Icon(Icons.warning,
-                                  color: Colors.white, size: 16),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                  child: Text(
-                                      'Solo hay $stock unidades disponibles',
-                                      style: const TextStyle(fontSize: 13))),
-                            ],
-                          ),
-                          backgroundColor: Colors.orange,
-                          behavior: SnackBarBehavior.floating,
-                          shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(10)),
-                          duration: const Duration(seconds: 3),
-                          margin: const EdgeInsets.all(16),
-                        ),
-                      );
-                      return;
-                    }
-
-                    // ✅ Éxito → Notificación estilo Temu
                     widget.alAgregar(nombre, cantidad, precio, idProducto,
                         imagen: imagen, categoria: categoria);
-
-                    NotificacionCarrito.mostrar(
-                      context,
-                      nombre: nombre,
-                      imagen: imagen,
-                      cantidad: cantidad,
+                    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Row(
+                          children: [
+                            const Icon(Icons.check_circle,
+                                color: Colors.white, size: 18),
+                            const SizedBox(width: 8),
+                            Expanded(
+                                child: Text(
+                                    '$cantidad × $nombre agregado al carrito')),
+                          ],
+                        ),
+                        backgroundColor: Colors.teal,
+                        behavior: SnackBarBehavior.floating,
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10)),
+                        duration: const Duration(seconds: 2),
+                      ),
                     );
                   },
                 );
@@ -261,7 +233,8 @@ class _CatalogoPageState extends State<CatalogoPage> {
                   hintText: "Buscar producto...",
                   hintStyle: TextStyle(color: Colors.grey[400]),
                   border: InputBorder.none,
-                  prefixIcon: const Icon(Icons.search, color: Colors.teal),
+                  prefixIcon:
+                      const Icon(Icons.search, color: Colors.teal),
                 ),
                 onChanged: (_) => setState(() {}),
               )
@@ -279,7 +252,8 @@ class _CatalogoPageState extends State<CatalogoPage> {
                       'assets/logo.png',
                       height: 50,
                       errorBuilder: (context, error, stackTrace) =>
-                          const Icon(Icons.store, color: Colors.teal, size: 40),
+                          const Icon(Icons.store,
+                              color: Colors.teal, size: 40),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -311,7 +285,9 @@ class _CatalogoPageState extends State<CatalogoPage> {
           Container(
             margin: const EdgeInsets.only(right: 8),
             decoration: BoxDecoration(
-              color: estaBuscando ? Colors.teal.shade50 : Colors.transparent,
+              color: estaBuscando
+                  ? Colors.teal.shade50
+                  : Colors.transparent,
               shape: BoxShape.circle,
             ),
             child: IconButton(
@@ -322,9 +298,7 @@ class _CatalogoPageState extends State<CatalogoPage> {
               onPressed: () {
                 setState(() {
                   estaBuscando = !estaBuscando;
-                  if (!estaBuscando) {
-                    _searchController.clear();
-                  }
+                  if (!estaBuscando) _searchController.clear();
                 });
               },
             ),
@@ -333,13 +307,14 @@ class _CatalogoPageState extends State<CatalogoPage> {
       ),
       body: Column(
         children: [
+          // ── CATEGORÍAS EN TIEMPO REAL ─────────────────────────
           StreamBuilder<List<Map<String, dynamic>>>(
             stream: _categoriaService.obtenerCategoriasStream(),
             builder: (context, snapshot) {
               if (!snapshot.hasData) {
                 return Container(
                   margin: const EdgeInsets.only(top: 8),
-                  height: 60,
+                  height: 64,
                   child: const Center(
                     child: CircularProgressIndicator(strokeWidth: 2),
                   ),
@@ -367,18 +342,19 @@ class _CatalogoPageState extends State<CatalogoPage> {
                 child: SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   padding: const EdgeInsets.symmetric(
-                      vertical: 16, horizontal: 12),
+                      vertical: 12, horizontal: 12),
                   child: Row(
                     children: categoriasConTodos.map((categoria) {
                       final nombre = categoria['nombre'] as String;
-                      return _buildChipConIcono(
-                          nombre, _obtenerIcono(nombre));
+                      return _buildChip(nombre);
                     }).toList(),
                   ),
                 ),
               );
             },
           ),
+
+          // ── GRID DE PRODUCTOS ─────────────────────────────────
           Expanded(
             child: StreamBuilder<QuerySnapshot>(
               stream: FirebaseFirestore.instance
@@ -405,7 +381,8 @@ class _CatalogoPageState extends State<CatalogoPage> {
 
                 if (!snapshot.hasData) {
                   return const Center(
-                    child: CircularProgressIndicator(color: Colors.teal),
+                    child:
+                        CircularProgressIndicator(color: Colors.teal),
                   );
                 }
 
@@ -437,36 +414,38 @@ class _CatalogoPageState extends State<CatalogoPage> {
     );
   }
 
-  Widget _buildChipConIcono(String texto, IconData icono) {
-    bool estaSeleccionado = categoriaSeleccionada == texto;
+  // ── CHIP CON COLOR SUAVE POR CATEGORÍA ───────────────────────
+  Widget _buildChip(String texto) {
+    final estaSeleccionado = categoriaSeleccionada == texto;
+    final icono = _obtenerIcono(texto);
+    final color = _obtenerColor(texto);
 
     return GestureDetector(
       onTap: () => _filtrarPorCategoria(texto),
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 300),
+        duration: const Duration(milliseconds: 250),
         curve: Curves.easeInOut,
-        margin: const EdgeInsets.only(right: 12),
+        margin: const EdgeInsets.only(right: 10),
         padding:
-            const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+            const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: BoxDecoration(
-          gradient: estaSeleccionado
-              ? const LinearGradient(
-                  colors: [Colors.teal, Color(0xFF00897B)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                )
-              : null,
-          color: estaSeleccionado ? null : Colors.grey[100],
+          // Seleccionado: color sólido vibrante
+          // No seleccionado: fondo muy suave del color de la categoría
+          color: estaSeleccionado
+              ? color
+              : color.withOpacity(0.10),
           borderRadius: BorderRadius.circular(30),
           border: Border.all(
-            color: estaSeleccionado ? Colors.teal : Colors.grey.shade200,
-            width: estaSeleccionado ? 2 : 1,
+            color: estaSeleccionado
+                ? color
+                : color.withOpacity(0.35),
+            width: estaSeleccionado ? 0 : 1,
           ),
           boxShadow: estaSeleccionado
               ? [
                   BoxShadow(
-                    color: Colors.teal.withOpacity(0.3),
-                    blurRadius: 12,
+                    color: color.withOpacity(0.35),
+                    blurRadius: 10,
                     offset: const Offset(0, 4),
                   ),
                 ]
@@ -477,16 +456,18 @@ class _CatalogoPageState extends State<CatalogoPage> {
           children: [
             Icon(
               icono,
-              size: 20,
-              color: estaSeleccionado ? Colors.white : Colors.grey[700],
+              size: 18,
+              color: estaSeleccionado ? Colors.white : color,
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: 7),
             Text(
               texto,
               style: TextStyle(
-                color: estaSeleccionado ? Colors.white : Colors.grey[800],
-                fontWeight: FontWeight.w600,
-                fontSize: 14,
+                color: estaSeleccionado ? Colors.white : color,
+                fontWeight: estaSeleccionado
+                    ? FontWeight.bold
+                    : FontWeight.w600,
+                fontSize: 13,
               ),
             ),
           ],
@@ -499,5 +480,6 @@ class _CatalogoPageState extends State<CatalogoPage> {
   void dispose() {
     _searchController.dispose();
     super.dispose();
+ 
   }
 }

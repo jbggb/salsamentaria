@@ -215,8 +215,18 @@ class _CarritoPageState extends State<CarritoPage> {
     }
   }
 
-  // Guardo el pedido completo en Firestore con toda la info necesaria
-  // para que las páginas de PedidosPage e HistorialPage puedan mostrarlo correctamente
+  // ══════════════════════════════════════════════════════════════════════════════
+  // IMPORTANTE - FIX STOCK:
+  // Se cambió la lógica de guardado para:
+  //   1. Guardar TODOS los detalles primero
+  //   2. Guardar el pedido COMPLETO con idsDetalles en UNA SOLA operación
+  // 
+  // Antes: set() → update() dispara onPedidoUpdated dos veces
+  // Ahora: set() una sola vez con todos los datos
+  //
+  // Esto evita que onPedidoUpdated vea cambios falsos de estado
+  // y descuente stock antes de que el admin confirme el pedido
+  // ══════════════════════════════════════════════════════════════════════════════
   Future<void> _registrarPedido({
     required String nombre,
     required String telefono,
@@ -240,34 +250,10 @@ class _CarritoPageState extends State<CarritoPage> {
       // Cuento la cantidad total de artículos (suma de todas las cantidades)
       int totalArticulos = itemsParaRegistrar.fold(0, (s, i) => s + i.cantidad);
 
-      // Guardo el pedido principal con todos los campos que usan las otras pantallas
-      await pedidoRef.set({
-        'idPedido': idPedido,
-        'numeroPedido': numeroPedido,
-        'idCliente': user.uid,               // HistorialPage filtra pedidos por este campo
-        'nombreCliente': nombre,              // PedidosPage muestra el nombre aquí
-        'telefonoContacto': telefono,         // PedidosPage muestra el teléfono aquí
-        'direccionEntrega': '$calle, $ciudad',// PedidosPage muestra la dirección aquí
-        'total': totalParaRegistrar,
-        'subtotal': totalParaRegistrar,
-        'descuento': 0.0,
-        'totalArticulos': totalArticulos,
-        'estado': 'pendiente',       // Estado inicial del pedido
-        'estadoPago': 'pendiente',
-        'metodoPago': 'efectivo',
-        'canal': 'whatsapp',         // Este pedido se hizo por WhatsApp
-        'observaciones': '',
-        'cancelado': false,
-        'fechaPedido': FieldValue.serverTimestamp(),    // Ambas apps ordenan por esta fecha
-        'fechaCreacion': FieldValue.serverTimestamp(),
-        'fechaActualizacion': FieldValue.serverTimestamp(),
-        'año': ahora.year,
-        'mes': ahora.month,
-        'dia': ahora.day,
-      });
-
-      // Guardo cada producto del pedido como un documento separado en 'detalle_pedido'
-      // (no como un array dentro del pedido, para facilitar las consultas)
+      // ═════════════════════════════════════════════════════════════════════════
+      // PASO 1: Guardo cada producto del pedido como un documento separado
+      // en 'detalle_pedido' PRIMERO
+      // ═════════════════════════════════════════════════════════════════════════
       List<String> idsDetalles = [];
       for (var item in itemsParaRegistrar) {
         final detalleRef =
@@ -289,9 +275,39 @@ class _CarritoPageState extends State<CarritoPage> {
         });
       }
 
-      // Actualizo el pedido con las referencias a todos sus detalles
-      await pedidoRef.update({
-        'idsDetalles': idsDetalles,
+      // ═════════════════════════════════════════════════════════════════════════
+      // PASO 2: Guardo el pedido COMPLETO incluyendo idsDetalles en UNA SOLA
+      // operación con .set()
+      //
+      // Esto es crítico para evitar disparar onPedidoUpdated dos veces:
+      //   - Antes (incorrecto): set() → update() = dos actualizaciones
+      //   - Ahora (correcto):   set() con todo = una sola actualización
+      //
+      // ═════════════════════════════════════════════════════════════════════════
+      await pedidoRef.set({
+        'idPedido': idPedido,
+        'numeroPedido': numeroPedido,
+        'idCliente': user.uid,               // HistorialPage filtra pedidos por este campo
+        'nombreCliente': nombre,              // PedidosPage muestra el nombre aquí
+        'telefonoContacto': telefono,         // PedidosPage muestra el teléfono aquí
+        'direccionEntrega': '$calle, $ciudad',// PedidosPage muestra la dirección aquí
+        'total': totalParaRegistrar,
+        'subtotal': totalParaRegistrar,
+        'descuento': 0.0,
+        'totalArticulos': totalArticulos,
+        'estado': 'pendiente',       // ✅ Estado inicial correcto
+        'estadoPago': 'pendiente',
+        'metodoPago': 'efectivo',
+        'canal': 'whatsapp',         // Este pedido se hizo por WhatsApp
+        'observaciones': '',
+        'cancelado': false,
+        'fechaPedido': FieldValue.serverTimestamp(),    // Ambas apps ordenan por esta fecha
+        'fechaCreacion': FieldValue.serverTimestamp(),
+        'fechaActualizacion': FieldValue.serverTimestamp(),
+        'año': ahora.year,
+        'mes': ahora.month,
+        'dia': ahora.day,
+        'idsDetalles': idsDetalles,           // ✅ Se guarda desde el inicio
         'cantidadDetalles': idsDetalles.length,
       });
 

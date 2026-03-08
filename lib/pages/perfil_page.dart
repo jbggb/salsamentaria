@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import '../services/auth_service.dart';
 import 'login_page.dart';
+import 'acerca_de_page.dart';
+import 'ayuda_soporte_page.dart';
 
 class PerfilPage extends StatefulWidget {
   final VoidCallback onLogin;
@@ -39,8 +42,7 @@ class _PerfilPageState extends State<PerfilPage> {
     final confirmar = await showDialog<bool>(
       context: context,
       builder: (_) => AlertDialog(
-        shape:
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: const Text('Cerrar sesión'),
         content: const Text('¿Estás seguro que deseas cerrar sesión?'),
         actions: [
@@ -62,7 +64,62 @@ class _PerfilPageState extends State<PerfilPage> {
 
     if (confirmar == true) {
       await AuthService.cerrarSesion();
-      if (mounted) setState(() { _datosUsuario = null; _cargando = false; });
+      if (mounted) setState(() {
+        _datosUsuario = null;
+        _cargando = false;
+      });
+    }
+  }
+
+  Future<void> _eliminarCuenta() async {
+    final confirmar = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Text('Eliminar cuenta',
+            style: TextStyle(color: Colors.red)),
+        content: const Text(
+            '¿Estás seguro? Esta acción es permanente y no se puede deshacer.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancelar')),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.red,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8))),
+            child: const Text('Eliminar'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmar == true) {
+      final resultado = await AuthService.eliminarCuenta();
+      if (!mounted) return;
+      if (resultado.exitoso) {
+        setState(() => _datosUsuario = null);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(resultado.mensaje),
+            backgroundColor: Colors.green,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          ),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(resultado.mensaje),
+            backgroundColor: Colors.red,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          ),
+        );
+      }
     }
   }
 
@@ -78,9 +135,49 @@ class _PerfilPageState extends State<PerfilPage> {
     _cargarDatos();
   }
 
+  // ── EDITAR PERFIL ─────────────────────────────────────────────
+  void _abrirEditarPerfil() async {
+    final nombreCtrl = TextEditingController(
+        text: _datosUsuario?['nombre'] ?? '');
+    final telefonoCtrl = TextEditingController(
+        text: _datosUsuario?['telefono'] ?? '');
+
+    final resultado = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _FormularioEditarPerfil(
+        nombreCtrl: nombreCtrl,
+        telefonoCtrl: telefonoCtrl,
+      ),
+    );
+
+    if (resultado == true) {
+      await _cargarDatos();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: const Row(children: [
+              Icon(Icons.check_circle, color: Colors.white, size: 18),
+              SizedBox(width: 8),
+              Text('Perfil actualizado correctamente'),
+            ]),
+            backgroundColor: Colors.teal,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10)),
+            duration: const Duration(seconds: 3),
+            margin: const EdgeInsets.all(16),
+          ),
+        );
+      }
+    }
+  }
+
+  // ── GESTIONAR DIRECCIONES (del amigo) ─────────────────────────
   void _abrirDirecciones() async {
-    final direcciones =
-        List<Map<String, dynamic>>.from(_datosUsuario?['direcciones'] ?? []);
+    final direcciones = List<Map<String, dynamic>>.from(
+        _datosUsuario?['direcciones'] ?? []);
     await Navigator.push(
       context,
       MaterialPageRoute(
@@ -109,11 +206,17 @@ class _PerfilPageState extends State<PerfilPage> {
                 color: Colors.black87, fontWeight: FontWeight.bold)),
         actions: estaLogueado
             ? [
+                // ✅ LÁPIZ DE EDITAR
+                IconButton(
+                  icon: const Icon(Icons.edit_outlined, color: Colors.teal),
+                  tooltip: 'Editar perfil',
+                  onPressed: _abrirEditarPerfil,
+                ),
                 IconButton(
                   icon: const Icon(Icons.logout, color: Colors.red),
                   tooltip: 'Cerrar sesión',
                   onPressed: _cerrarSesion,
-                )
+                ),
               ]
             : null,
       ),
@@ -144,21 +247,22 @@ class _PerfilPageState extends State<PerfilPage> {
                   _buildOption(
                     Icons.location_on_outlined,
                     'Mis Direcciones',
-                    subtitulo:
-                        (_datosUsuario?['direcciones'] as List?)?.isNotEmpty ==
-                                true
-                            ? '${(_datosUsuario!['direcciones'] as List).length} guardada(s)'
-                            : 'Sin direcciones guardadas',
+                    subtitulo: (_datosUsuario?['direcciones'] as List?)
+                                ?.isNotEmpty ==
+                            true
+                        ? '${(_datosUsuario!['direcciones'] as List).length} guardada(s)'
+                        : 'Sin direcciones guardadas',
                     onTap: _abrirDirecciones,
                   ),
                   _buildOption(Icons.notifications_outlined, 'Notificaciones',
                       onTap: () {}),
-                  _buildOption(Icons.help_outline, 'Ayuda y Soporte',
-                      onTap: () {}),
-                  _buildOption(Icons.info_outline, 'Acerca de', onTap: () {}),
+                  _buildOption(Icons.help_outline, 'Ayuda y Soporte', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AyudaSoportePage()))),
+                  _buildOption(Icons.info_outline, 'Acerca de', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AcercaDePage()))),
                   const SizedBox(height: 8),
                   _buildOption(Icons.logout, 'Cerrar sesión',
                       color: Colors.red, onTap: _cerrarSesion),
+                  _buildOption(Icons.delete_forever, 'Eliminar cuenta',
+                      color: Colors.red, onTap: _eliminarCuenta),
                 ],
               ],
             ),
@@ -176,14 +280,37 @@ class _PerfilPageState extends State<PerfilPage> {
 
     return Column(
       children: [
-        CircleAvatar(
-          radius: 45,
-          backgroundColor: Colors.teal,
-          child: Text(inicial,
-              style: const TextStyle(
-                  fontSize: 36,
-                  color: Colors.white,
-                  fontWeight: FontWeight.bold)),
+        Stack(
+          children: [
+            CircleAvatar(
+              radius: 45,
+              backgroundColor: Colors.teal,
+              child: Text(inicial,
+                  style: const TextStyle(
+                      fontSize: 36,
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold)),
+            ),
+            // ✅ Ícono de editar sobre el avatar
+            Positioned(
+              bottom: 0,
+              right: 0,
+              child: GestureDetector(
+                onTap: _abrirEditarPerfil,
+                child: Container(
+                  width: 28,
+                  height: 28,
+                  decoration: BoxDecoration(
+                    color: Colors.teal,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: Colors.white, width: 2),
+                  ),
+                  child: const Icon(Icons.edit,
+                      color: Colors.white, size: 14),
+                ),
+              ),
+            ),
+          ],
         ),
         const SizedBox(height: 16),
         Text(nombre,
@@ -248,8 +375,7 @@ class _PerfilPageState extends State<PerfilPage> {
                 fontWeight: FontWeight.bold,
                 color: Colors.black87)),
         const SizedBox(height: 8),
-        Text(
-            'Inicia sesión para ver tu perfil\ny gestionar tus pedidos',
+        Text('Inicia sesión para ver tu perfil\ny gestionar tus pedidos',
             style: TextStyle(fontSize: 14, color: Colors.grey[600]),
             textAlign: TextAlign.center),
         const SizedBox(height: 24),
@@ -265,8 +391,8 @@ class _PerfilPageState extends State<PerfilPage> {
                   borderRadius: BorderRadius.circular(12)),
             ),
             child: const Text('Iniciar Sesión',
-                style: TextStyle(
-                    fontSize: 15, fontWeight: FontWeight.bold)),
+                style:
+                    TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
           ),
         ),
       ],
@@ -295,8 +421,7 @@ class _PerfilPageState extends State<PerfilPage> {
                 color: color ?? Colors.black87)),
         subtitle: subtitulo != null
             ? Text(subtitulo,
-                style:
-                    TextStyle(fontSize: 12, color: Colors.grey[500]))
+                style: TextStyle(fontSize: 12, color: Colors.grey[500]))
             : null,
         trailing: const Icon(Icons.chevron_right, color: Colors.grey),
         onTap: onTap,
@@ -306,7 +431,170 @@ class _PerfilPageState extends State<PerfilPage> {
 }
 
 // ══════════════════════════════════════════════════════════════
-// PANTALLA DE GESTIÓN DE DIRECCIONES
+// FORMULARIO EDITAR PERFIL (BottomSheet)
+// ══════════════════════════════════════════════════════════════
+class _FormularioEditarPerfil extends StatefulWidget {
+  final TextEditingController nombreCtrl;
+  final TextEditingController telefonoCtrl;
+
+  const _FormularioEditarPerfil({
+    required this.nombreCtrl,
+    required this.telefonoCtrl,
+  });
+
+  @override
+  State<_FormularioEditarPerfil> createState() =>
+      _FormularioEditarPerfilState();
+}
+
+class _FormularioEditarPerfilState extends State<_FormularioEditarPerfil> {
+  final _formKey = GlobalKey<FormState>();
+  bool _guardando = false;
+
+  Future<void> _guardar() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() => _guardando = true);
+
+    try {
+      final uid = AuthService.usuarioActual?.uid;
+      if (uid != null) {
+        await FirebaseFirestore.instance.collection('usuarios').doc(uid).update({
+          'nombre': widget.nombreCtrl.text.trim(),
+          'telefono': widget.telefonoCtrl.text.trim(),
+        });
+        // Actualizar displayName en Firebase Auth
+        await AuthService.usuarioActual?.updateDisplayName(
+            widget.nombreCtrl.text.trim());
+      }
+      if (mounted) Navigator.pop(context, true);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: const Text('Error al guardar los cambios'),
+            backgroundColor: Colors.red,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10)),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _guardando = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      padding: EdgeInsets.only(
+        left: 20,
+        right: 20,
+        top: 20,
+        bottom: MediaQuery.of(context).viewInsets.bottom + 24,
+      ),
+      child: Form(
+        key: _formKey,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Handle
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                    color: Colors.grey[300],
+                    borderRadius: BorderRadius.circular(2)),
+              ),
+            ),
+            const SizedBox(height: 16),
+            const Text('Editar perfil',
+                style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.black87)),
+            const SizedBox(height: 20),
+            // Nombre
+            TextFormField(
+              controller: widget.nombreCtrl,
+              decoration: _deco('Nombre completo', 'Ej: Juan Pérez',
+                  Icons.person_outline),
+              textCapitalization: TextCapitalization.words,
+              validator: (v) => v == null || v.trim().isEmpty
+                  ? 'El nombre es requerido'
+                  : null,
+            ),
+            const SizedBox(height: 16),
+            // Teléfono
+            TextFormField(
+              controller: widget.telefonoCtrl,
+              decoration: _deco(
+                  'Teléfono', 'Ej: 3001234567', Icons.phone_outlined),
+              keyboardType: TextInputType.phone,
+              validator: (v) => v == null || v.trim().isEmpty
+                  ? 'El teléfono es requerido'
+                  : null,
+            ),
+            const SizedBox(height: 24),
+            SizedBox(
+              width: double.infinity,
+              height: 50,
+              child: ElevatedButton.icon(
+                onPressed: _guardando ? null : _guardar,
+                icon: _guardando
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                            strokeWidth: 2, color: Colors.white))
+                    : const Icon(Icons.save_outlined),
+                label: Text(
+                    _guardando ? 'Guardando...' : 'Guardar cambios',
+                    style: const TextStyle(
+                        fontSize: 16, fontWeight: FontWeight.bold)),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.teal,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14)),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  InputDecoration _deco(String label, String hint, IconData icono) {
+    return InputDecoration(
+      labelText: label,
+      hintText: hint,
+      prefixIcon: Icon(icono, color: Colors.teal, size: 20),
+      border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: Colors.grey[300]!)),
+      enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: Colors.grey[300]!)),
+      focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: Colors.teal, width: 2)),
+      errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: Colors.red)),
+    );
+  }
+}
+
+// ══════════════════════════════════════════════════════════════
+// PANTALLA DE GESTIÓN DE DIRECCIONES (del amigo)
 // ══════════════════════════════════════════════════════════════
 class _DireccionesPage extends StatefulWidget {
   final List<Map<String, dynamic>> direcciones;
@@ -522,8 +810,7 @@ class _DireccionesPageState extends State<_DireccionesPage> {
             Row(
               children: [
                 Icon(Icons.location_on,
-                    color:
-                        esPrincipal ? Colors.teal : Colors.grey[400],
+                    color: esPrincipal ? Colors.teal : Colors.grey[400],
                     size: 20),
                 const SizedBox(width: 8),
                 Expanded(
@@ -557,8 +844,7 @@ class _DireccionesPageState extends State<_DireccionesPage> {
               padding: const EdgeInsets.only(left: 28),
               child: Text(
                 dir['ciudad'] ?? '',
-                style:
-                    TextStyle(fontSize: 13, color: Colors.grey[600]),
+                style: TextStyle(fontSize: 13, color: Colors.grey[600]),
               ),
             ),
             const SizedBox(height: 12),
@@ -573,8 +859,7 @@ class _DireccionesPageState extends State<_DireccionesPage> {
                         foregroundColor: Colors.teal,
                         padding: EdgeInsets.zero,
                         minimumSize: Size.zero,
-                        tapTargetSize:
-                            MaterialTapTargetSize.shrinkWrap),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap),
                   ),
                 const Spacer(),
                 IconButton(
