@@ -115,6 +115,7 @@ class _CatalogoPageState extends State<CatalogoPage> {
                   precio: precio,
                   subtexto: subtexto,
                   imagen: imagen,
+                  stock: (data['stock'] ?? 0) as int,
                   onTap: () {
                     Navigator.push(
                       context,
@@ -415,71 +416,52 @@ class _CatalogoPageState extends State<CatalogoPage> {
   }
 
   // ── CHIP CON COLOR SUAVE POR CATEGORÍA ───────────────────────
-  Widget _buildChip(String texto) {
-    final estaSeleccionado = categoriaSeleccionada == texto;
-    final icono = _obtenerIcono(texto);
-    final color = _obtenerColor(texto);
+ Widget _buildChip(String texto) {
+  final estaSeleccionado = categoriaSeleccionada == texto;
+  final icono = _obtenerIcono(texto);
 
-    return GestureDetector(
-      onTap: () => _filtrarPorCategoria(texto),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 250),
-        curve: Curves.easeInOut,
-        margin: const EdgeInsets.only(right: 10),
-        padding:
-            const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        decoration: BoxDecoration(
-          // Seleccionado: color sólido vibrante
-          // No seleccionado: fondo muy suave del color de la categoría
-          color: estaSeleccionado
-              ? color
-              : color.withOpacity(0.10),
-          borderRadius: BorderRadius.circular(30),
-          border: Border.all(
-            color: estaSeleccionado
-                ? color
-                : color.withOpacity(0.35),
-            width: estaSeleccionado ? 0 : 1,
-          ),
-          boxShadow: estaSeleccionado
-              ? [
-                  BoxShadow(
-                    color: color.withOpacity(0.35),
-                    blurRadius: 10,
-                    offset: const Offset(0, 4),
-                  ),
-                ]
-              : [],
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              icono,
-              size: 18,
-              color: estaSeleccionado ? Colors.white : color,
-            ),
-            const SizedBox(width: 7),
-            Text(
-              texto,
-              style: TextStyle(
-                color: estaSeleccionado ? Colors.white : color,
-                fontWeight: estaSeleccionado
-                    ? FontWeight.bold
-                    : FontWeight.w600,
-                fontSize: 13,
-              ),
-            ),
-          ],
+  return GestureDetector(
+    onTap: () => _filtrarPorCategoria(texto),
+    child: AnimatedContainer(
+      duration: const Duration(milliseconds: 300),
+      curve: Curves.easeInOut,
+      margin: const EdgeInsets.only(right: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+      decoration: BoxDecoration(
+        gradient: estaSeleccionado
+            ? const LinearGradient(
+                colors: [Colors.teal, Color(0xFF00897B)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              )
+            : null,
+        color: estaSeleccionado ? null : Colors.grey[100],
+        borderRadius: BorderRadius.circular(30),
+        border: Border.all(
+          color: estaSeleccionado ? Colors.teal : Colors.grey.shade200,
+          width: estaSeleccionado ? 2 : 1,
         ),
       ),
-    );
-  }
-
-  @override
-  void dispose() {
-    _searchController.dispose();
-    super.dispose();
- 
-  }
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            icono,
+            size: 20,
+            color: estaSeleccionado ? Colors.white : Colors.grey[700],
+          ),
+          const SizedBox(width: 8),
+          Text(
+            texto,
+            style: TextStyle(
+              color: estaSeleccionado ? Colors.white : Colors.grey[800],
+              fontWeight: FontWeight.w600,
+              fontSize: 14,
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
 }

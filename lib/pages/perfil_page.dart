@@ -204,21 +204,6 @@ class _PerfilPageState extends State<PerfilPage> {
         title: const Text('Perfil',
             style: TextStyle(
                 color: Colors.black87, fontWeight: FontWeight.bold)),
-        actions: estaLogueado
-            ? [
-                // ✅ LÁPIZ DE EDITAR
-                IconButton(
-                  icon: const Icon(Icons.edit_outlined, color: Colors.teal),
-                  tooltip: 'Editar perfil',
-                  onPressed: _abrirEditarPerfil,
-                ),
-                IconButton(
-                  icon: const Icon(Icons.logout, color: Colors.red),
-                  tooltip: 'Cerrar sesión',
-                  onPressed: _cerrarSesion,
-                ),
-              ]
-            : null,
       ),
       body: _cargando
           ? const Center(child: CircularProgressIndicator(color: Colors.teal))
@@ -261,8 +246,6 @@ class _PerfilPageState extends State<PerfilPage> {
                   const SizedBox(height: 8),
                   _buildOption(Icons.logout, 'Cerrar sesión',
                       color: Colors.red, onTap: _cerrarSesion),
-                  _buildOption(Icons.delete_forever, 'Eliminar cuenta',
-                      color: Colors.red, onTap: _eliminarCuenta),
                 ],
               ],
             ),

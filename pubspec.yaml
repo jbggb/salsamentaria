@@ -17,7 +17,7 @@ dependencies:
   firebase_auth: ^4.19.0
 
   google_sign_in: ^6.2.1   # ← agrega esta línea
-  
+
   # Utilidades
   intl: ^0.18.1
   url_launcher: ^6.2.4  # Para abrir WhatsApp
