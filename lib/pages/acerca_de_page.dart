@@ -10,7 +10,7 @@ class AcercaDePage extends StatelessWidget {
   // ── CAMBIA ESTOS DATOS ────────────────────────────────────────
   static const String _version = '1.0.0';
   static const String _descripcion =
-      'El Gran Molino es una distribuidora mayorista de insumos alimentarios '
+      'Granero del Norte es una distribuidora mayorista de insumos alimentarios '
       'con más de 10 años de experiencia en el mercado. Ofrecemos productos '
       'de la más alta calidad a los mejores precios para negocios y emprendedores.';
   static const String _direccion = 'Cra 15 #23-45, Bogotá, Colombia';
@@ -80,7 +80,7 @@ class AcercaDePage extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 16),
-                const Text('El Gran Molino',
+                const Text('Granero del Norte',
                     style: TextStyle(
                         fontSize: 22,
                         fontWeight: FontWeight.bold,
@@ -194,7 +194,7 @@ class AcercaDePage extends StatelessWidget {
 
           const SizedBox(height: 24),
           Center(
-            child: Text('© ${DateTime.now().year} El Gran Molino',
+            child: Text('© ${DateTime.now().year} Granero del Norte',
                 style:
                     TextStyle(fontSize: 12, color: Colors.grey[400])),
           ),

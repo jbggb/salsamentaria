@@ -12,7 +12,20 @@
           "package_name": "com.example.mi_inventario"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "609936264375-h16famb78fa2hnq6db5d9ll6b3vas9ro.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.mi_inventario",
+            "certificate_hash": "2ae174fa04e2b08ad064f6c33db3e4477f749e7e"
+          }
+        },
+        {
+          "client_id": "609936264375-9pm276e3mbqmp4c43jm561bhof0eg8vb.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyBfMYGT1M42NUppzI9OpieQ60aM1sTc-N4"
@@ -20,7 +33,19 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "609936264375-9pm276e3mbqmp4c43jm561bhof0eg8vb.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "609936264375-6s6jbdumqfu8eut94jrg2n0hea0spivb.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.miInventario"
+              }
+            }
+          ]
         }
       }
     }

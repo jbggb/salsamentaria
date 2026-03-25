@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:cached_network_image/cached_network_image.dart';
+import 'app_notificacion.dart';
 
 class TarjetaProducto extends StatefulWidget {
   final String nombre;
@@ -33,17 +35,17 @@ class _TarjetaProductoState extends State<TarjetaProducto>
     final esUrl = widget.imagen.startsWith('http://') ||
         widget.imagen.startsWith('https://');
     if (esUrl) {
-      return Image.network(
-        widget.imagen,
+      return CachedNetworkImage(
+        imageUrl: widget.imagen,
         fit: BoxFit.cover,
         width: width ?? double.infinity,
         height: height,
-        loadingBuilder: (_, child, progress) => progress == null
-            ? child
-            : const Center(
-                child: CircularProgressIndicator(
-                    strokeWidth: 2, color: Colors.teal)),
-        errorBuilder: (_, __, ___) =>
+        placeholder: (_, __) => Container(
+          color: Colors.grey[100],
+          child: const Center(child: CircularProgressIndicator(
+              strokeWidth: 2, color: Colors.teal)),
+        ),
+        errorWidget: (_, __, ___) =>
             Center(child: Icon(Icons.image, size: 50, color: Colors.grey[400])),
       );
     }
@@ -204,7 +206,7 @@ class _TarjetaProductoState extends State<TarjetaProducto>
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      '\$${widget.precio.toStringAsFixed(0)}',
+                      FormatoCOP.formato(widget.precio),
                       style: const TextStyle(
                           fontWeight: FontWeight.bold,
                           color: Colors.teal,

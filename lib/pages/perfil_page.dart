@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import '../services/auth_service.dart';
+import '../utils/app_validators.dart';
 import 'login_page.dart';
 import 'acerca_de_page.dart';
 import 'ayuda_soporte_page.dart';
@@ -135,7 +139,6 @@ class _PerfilPageState extends State<PerfilPage> {
     _cargarDatos();
   }
 
-  // ── EDITAR PERFIL ─────────────────────────────────────────────
   void _abrirEditarPerfil() async {
     final nombreCtrl = TextEditingController(
         text: _datosUsuario?['nombre'] ?? '');
@@ -174,7 +177,6 @@ class _PerfilPageState extends State<PerfilPage> {
     }
   }
 
-  // ── GESTIONAR DIRECCIONES (del amigo) ─────────────────────────
   void _abrirDirecciones() async {
     final direcciones = List<Map<String, dynamic>>.from(
         _datosUsuario?['direcciones'] ?? []);
@@ -188,6 +190,43 @@ class _PerfilPageState extends State<PerfilPage> {
             await _cargarDatos();
           },
         ),
+      ),
+    );
+  }
+
+  // ── CAMBIAR CUENTA estilo Temu ────────────────────────────────
+  void _abrirCambiarCuenta() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _CambiarCuentaSheet(
+        usuarioActual: AuthService.usuarioActual,
+        onCuentaNueva: () {
+          Navigator.pop(context);
+          _irALogin();
+        },
+        onCuentaNuevaGoogle: () async {
+          Navigator.pop(context);
+          await AuthService.cerrarSesion();
+          final resultado = await AuthService.iniciarSesionConGoogle();
+          if (mounted) {
+            if (resultado.exitoso) {
+              await _cargarDatos();
+              widget.onLogin();
+            } else {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(resultado.mensaje),
+                  backgroundColor: Colors.red,
+                  behavior: SnackBarBehavior.floating,
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10)),
+                ),
+              );
+            }
+          }
+        },
       ),
     );
   }
@@ -239,10 +278,20 @@ class _PerfilPageState extends State<PerfilPage> {
                         : 'Sin direcciones guardadas',
                     onTap: _abrirDirecciones,
                   ),
-                  _buildOption(Icons.notifications_outlined, 'Notificaciones',
-                      onTap: () {}),
-                  _buildOption(Icons.help_outline, 'Ayuda y Soporte', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AyudaSoportePage()))),
-                  _buildOption(Icons.info_outline, 'Acerca de', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AcercaDePage()))),
+                  _buildOption(
+                    Icons.switch_account_outlined,
+                    'Cambiar cuenta',
+                    subtitulo: AuthService.usuarioActual?.email ?? '',
+                    onTap: _abrirCambiarCuenta,
+                  ),
+                  _buildOption(Icons.help_outline, 'Ayuda y Soporte',
+                      onTap: () => Navigator.push(context,
+                          MaterialPageRoute(
+                              builder: (_) => const AyudaSoportePage()))),
+                  _buildOption(Icons.info_outline, 'Acerca de',
+                      onTap: () => Navigator.push(context,
+                          MaterialPageRoute(
+                              builder: (_) => const AcercaDePage()))),
                   const SizedBox(height: 8),
                   _buildOption(Icons.logout, 'Cerrar sesión',
                       color: Colors.red, onTap: _cerrarSesion),
@@ -274,7 +323,6 @@ class _PerfilPageState extends State<PerfilPage> {
                       color: Colors.white,
                       fontWeight: FontWeight.bold)),
             ),
-            // ✅ Ícono de editar sobre el avatar
             Positioned(
               bottom: 0,
               right: 0,
@@ -414,7 +462,198 @@ class _PerfilPageState extends State<PerfilPage> {
 }
 
 // ══════════════════════════════════════════════════════════════
-// FORMULARIO EDITAR PERFIL (BottomSheet)
+// CAMBIAR CUENTA - estilo Temu
+// ══════════════════════════════════════════════════════════════
+class _CambiarCuentaSheet extends StatelessWidget {
+  final User? usuarioActual;
+  final VoidCallback onCuentaNueva;
+  final VoidCallback onCuentaNuevaGoogle;
+
+  const _CambiarCuentaSheet({
+    required this.usuarioActual,
+    required this.onCuentaNueva,
+    required this.onCuentaNuevaGoogle,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final nombre = usuarioActual?.displayName ??
+        usuarioActual?.email?.split('@').first ??
+        'Usuario';
+    final email = usuarioActual?.email ?? '';
+    final inicial = nombre.isNotEmpty ? nombre[0].toUpperCase() : 'U';
+    final esGoogle = usuarioActual?.providerData
+            .any((p) => p.providerId == 'google.com') ??
+        false;
+
+    return Container(
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Handle
+          Center(
+            child: Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                  color: Colors.grey[300],
+                  borderRadius: BorderRadius.circular(2)),
+            ),
+          ),
+          const SizedBox(height: 16),
+          const Text('Cuentas',
+              style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.black87)),
+          const SizedBox(height: 16),
+
+          // Cuenta activa
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: Colors.teal.shade50,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: Colors.teal.shade200, width: 1.5),
+            ),
+            child: Row(
+              children: [
+                CircleAvatar(
+                  radius: 24,
+                  backgroundColor: Colors.teal,
+                  child: Text(inicial,
+                      style: const TextStyle(
+                          fontSize: 20,
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold)),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(nombre,
+                          style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 15,
+                              color: Colors.black87)),
+                      const SizedBox(height: 2),
+                      Text(email,
+                          style: TextStyle(
+                              fontSize: 12, color: Colors.grey[600])),
+                    ],
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: Colors.teal,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        esGoogle ? Icons.g_mobiledata : Icons.email_outlined,
+                        color: Colors.white,
+                        size: 14,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        esGoogle ? 'Google' : 'Correo',
+                        style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                const Icon(Icons.check_circle, color: Colors.teal, size: 20),
+              ],
+            ),
+          ),
+
+          const SizedBox(height: 12),
+          const Divider(),
+          const SizedBox(height: 8),
+
+          // Agregar cuenta — Google
+          _botonAgregarCuenta(
+            context,
+            icono: Icons.g_mobiledata,
+            color: const Color(0xFF4285F4),
+            texto: 'Agregar cuenta con Google',
+            onTap: onCuentaNuevaGoogle,
+          ),
+          const SizedBox(height: 10),
+
+          // Agregar cuenta — Correo
+          _botonAgregarCuenta(
+            context,
+            icono: Icons.email_outlined,
+            color: Colors.teal,
+            texto: 'Agregar cuenta con correo',
+            onTap: onCuentaNueva,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _botonAgregarCuenta(
+    BuildContext context, {
+    required IconData icono,
+    required Color color,
+    required String texto,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+        decoration: BoxDecoration(
+          border: Border.all(color: Colors.grey.shade200),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: color.withOpacity(0.1),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(icono, color: color, size: 22),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Text(texto,
+                  style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                      color: Colors.black87)),
+            ),
+            Icon(Icons.add_circle_outline, color: Colors.grey[400], size: 20),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ══════════════════════════════════════════════════════════════
+// FORMULARIO EDITAR PERFIL
 // ══════════════════════════════════════════════════════════════
 class _FormularioEditarPerfil extends StatefulWidget {
   final TextEditingController nombreCtrl;
@@ -434,10 +673,16 @@ class _FormularioEditarPerfilState extends State<_FormularioEditarPerfil> {
   final _formKey = GlobalKey<FormState>();
   bool _guardando = false;
 
+  @override
+  void initState() {
+    super.initState();
+    widget.nombreCtrl.addListener(() => setState(() {}));
+    widget.telefonoCtrl.addListener(() => setState(() {}));
+  }
+
   Future<void> _guardar() async {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _guardando = true);
-
     try {
       final uid = AuthService.usuarioActual?.uid;
       if (uid != null) {
@@ -445,22 +690,18 @@ class _FormularioEditarPerfilState extends State<_FormularioEditarPerfil> {
           'nombre': widget.nombreCtrl.text.trim(),
           'telefono': widget.telefonoCtrl.text.trim(),
         });
-        // Actualizar displayName en Firebase Auth
-        await AuthService.usuarioActual?.updateDisplayName(
-            widget.nombreCtrl.text.trim());
+        await AuthService.usuarioActual
+            ?.updateDisplayName(widget.nombreCtrl.text.trim());
       }
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: const Text('Error al guardar los cambios'),
-            backgroundColor: Colors.red,
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10)),
-          ),
-        );
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: const Text('Error al guardar los cambios'),
+          backgroundColor: Colors.red,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        ));
       }
     } finally {
       if (mounted) setState(() => _guardando = false);
@@ -469,15 +710,18 @@ class _FormularioEditarPerfilState extends State<_FormularioEditarPerfil> {
 
   @override
   Widget build(BuildContext context) {
+    final nombreLen = widget.nombreCtrl.text.length;
+    final telLen = widget.telefonoCtrl.text.length;
+    final nombreCerca = nombreLen >= (AppValidators.limiteNombre * 0.85).round();
+    final telCerca = telLen >= (AppValidators.limiteTelefono * 0.85).round();
+
     return Container(
       decoration: const BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       padding: EdgeInsets.only(
-        left: 20,
-        right: 20,
-        top: 20,
+        left: 20, right: 20, top: 20,
         bottom: MediaQuery.of(context).viewInsets.bottom + 24,
       ),
       child: Form(
@@ -486,66 +730,74 @@ class _FormularioEditarPerfilState extends State<_FormularioEditarPerfil> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Handle
             Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                    color: Colors.grey[300],
-                    borderRadius: BorderRadius.circular(2)),
-              ),
+              child: Container(width: 40, height: 4,
+                  decoration: BoxDecoration(color: Colors.grey[300], borderRadius: BorderRadius.circular(2))),
             ),
             const SizedBox(height: 16),
             const Text('Editar perfil',
-                style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.black87)),
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.black87)),
             const SizedBox(height: 20),
-            // Nombre
+
+            // Nombre + contador
             TextFormField(
               controller: widget.nombreCtrl,
-              decoration: _deco('Nombre completo', 'Ej: Juan Pérez',
-                  Icons.person_outline),
-              textCapitalization: TextCapitalization.words,
-              validator: (v) => v == null || v.trim().isEmpty
-                  ? 'El nombre es requerido'
-                  : null,
+              inputFormatters: [AppFormatters.soloLetras, AppFormatters.limiteNombre],
+              keyboardType: TextInputType.name,
+              autovalidateMode: AutovalidateMode.onUserInteraction,
+              validator: AppValidators.nombre,
+              decoration: _deco('Nombre completo', 'Ej: Juan Pérez', Icons.person_outline),
             ),
-            const SizedBox(height: 16),
-            // Teléfono
+            const SizedBox(height: 3),
+            Align(
+              alignment: Alignment.centerRight,
+              child: Text('$nombreLen / ${AppValidators.limiteNombre}',
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: nombreCerca ? Colors.orange[700] : Colors.grey[400],
+                    fontWeight: nombreCerca ? FontWeight.w600 : FontWeight.normal,
+                  )),
+            ),
+            const SizedBox(height: 12),
+
+            // Teléfono + contador
             TextFormField(
               controller: widget.telefonoCtrl,
-              decoration: _deco(
-                  'Teléfono', 'Ej: 3001234567', Icons.phone_outlined),
               keyboardType: TextInputType.phone,
-              validator: (v) => v == null || v.trim().isEmpty
-                  ? 'El teléfono es requerido'
-                  : null,
+              inputFormatters: [AppFormatters.soloDigitos, AppFormatters.limiteTelefono],
+              autovalidateMode: AutovalidateMode.onUserInteraction,
+              validator: AppValidators.telefono,
+              decoration: _deco('Teléfono', 'Ej: 3001234567', Icons.phone_outlined),
+            ),
+            const SizedBox(height: 3),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text('Debe empezar por 3',
+                    style: TextStyle(fontSize: 11, color: Colors.grey[500])),
+                Text('$telLen / ${AppValidators.limiteTelefono}',
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: telCerca ? Colors.orange[700] : Colors.grey[400],
+                      fontWeight: telCerca ? FontWeight.w600 : FontWeight.normal,
+                    )),
+              ],
             ),
             const SizedBox(height: 24),
+
             SizedBox(
-              width: double.infinity,
-              height: 50,
+              width: double.infinity, height: 50,
               child: ElevatedButton.icon(
                 onPressed: _guardando ? null : _guardar,
                 icon: _guardando
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(
-                            strokeWidth: 2, color: Colors.white))
+                    ? const SizedBox(width: 18, height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                     : const Icon(Icons.save_outlined),
-                label: Text(
-                    _guardando ? 'Guardando...' : 'Guardar cambios',
-                    style: const TextStyle(
-                        fontSize: 16, fontWeight: FontWeight.bold)),
+                label: Text(_guardando ? 'Guardando...' : 'Guardar cambios',
+                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.teal,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14)),
+                  backgroundColor: Colors.teal, foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                 ),
               ),
             ),
@@ -557,27 +809,18 @@ class _FormularioEditarPerfilState extends State<_FormularioEditarPerfil> {
 
   InputDecoration _deco(String label, String hint, IconData icono) {
     return InputDecoration(
-      labelText: label,
-      hintText: hint,
+      labelText: label, hintText: hint,
       prefixIcon: Icon(icono, color: Colors.teal, size: 20),
-      border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: Colors.grey[300]!)),
-      enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: Colors.grey[300]!)),
-      focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Colors.teal, width: 2)),
-      errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Colors.red)),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: Colors.grey[300]!)),
+      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: Colors.grey[300]!)),
+      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Colors.teal, width: 2)),
+      errorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Colors.red)),
     );
   }
 }
 
 // ══════════════════════════════════════════════════════════════
-// PANTALLA DE GESTIÓN DE DIRECCIONES (del amigo)
+// PANTALLA DE GESTIÓN DE DIRECCIONES
 // ══════════════════════════════════════════════════════════════
 class _DireccionesPage extends StatefulWidget {
   final List<Map<String, dynamic>> direcciones;
@@ -871,7 +1114,6 @@ class _DireccionesPageState extends State<_DireccionesPage> {
   }
 }
 
-// ── Formulario de dirección (BottomSheet) ─────────────────────
 class _FormularioDireccion extends StatefulWidget {
   final TextEditingController calleCtrl;
   final TextEditingController ciudadCtrl;
@@ -890,6 +1132,13 @@ class _FormularioDireccion extends StatefulWidget {
 class _FormularioDireccionState extends State<_FormularioDireccion> {
   final _formKey = GlobalKey<FormState>();
 
+  @override
+  void initState() {
+    super.initState();
+    widget.calleCtrl.addListener(() => setState(() {}));
+    widget.ciudadCtrl.addListener(() => setState(() {}));
+  }
+
   void _confirmar() {
     if (!_formKey.currentState!.validate()) return;
     Navigator.pop(context, {
@@ -900,15 +1149,18 @@ class _FormularioDireccionState extends State<_FormularioDireccion> {
 
   @override
   Widget build(BuildContext context) {
+    final calleLen = widget.calleCtrl.text.length;
+    final ciudadLen = widget.ciudadCtrl.text.length;
+    final calleCerca = calleLen >= (AppValidators.limiteCalle * 0.85).round();
+    final ciudadCerca = ciudadLen >= (AppValidators.limiteCiudad * 0.85).round();
+
     return Container(
       decoration: const BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       padding: EdgeInsets.only(
-        left: 20,
-        right: 20,
-        top: 20,
+        left: 20, right: 20, top: 20,
         bottom: MediaQuery.of(context).viewInsets.bottom + 24,
       ),
       child: Form(
@@ -918,53 +1170,64 @@ class _FormularioDireccionState extends State<_FormularioDireccion> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                    color: Colors.grey[300],
-                    borderRadius: BorderRadius.circular(2)),
-              ),
+              child: Container(width: 40, height: 4,
+                  decoration: BoxDecoration(color: Colors.grey[300], borderRadius: BorderRadius.circular(2))),
             ),
             const SizedBox(height: 16),
             Text(widget.titulo,
-                style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.black87)),
+                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.black87)),
             const SizedBox(height: 20),
+
+            // Calle + contador
             TextFormField(
               controller: widget.calleCtrl,
-              decoration: _deco('Calle / Dirección', 'Ej: Cra 28 #10-13',
-                  Icons.home_outlined),
-              validator: (v) => v == null || v.trim().isEmpty
-                  ? 'La dirección es requerida'
-                  : null,
+              inputFormatters: [AppFormatters.limiteCalle],
+              autovalidateMode: AutovalidateMode.onUserInteraction,
+              validator: AppValidators.calle,
+              decoration: _deco('Calle / Dirección', 'Ej: Cra 28 #10-13', Icons.home_outlined),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 3),
+            Align(
+              alignment: Alignment.centerRight,
+              child: Text('$calleLen / ${AppValidators.limiteCalle}',
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: calleCerca ? Colors.orange[700] : Colors.grey[400],
+                    fontWeight: calleCerca ? FontWeight.w600 : FontWeight.normal,
+                  )),
+            ),
+            const SizedBox(height: 12),
+
+            // Ciudad + contador
             TextFormField(
               controller: widget.ciudadCtrl,
-              decoration: _deco(
-                  'Ciudad', 'Ej: Sogamoso', Icons.location_city_outlined),
-              validator: (v) => v == null || v.trim().isEmpty
-                  ? 'La ciudad es requerida'
-                  : null,
+              inputFormatters: [AppFormatters.limiteCiudad],
+              autovalidateMode: AutovalidateMode.onUserInteraction,
+              validator: AppValidators.ciudad,
+              decoration: _deco('Ciudad', 'Ej: Sogamoso', Icons.location_city_outlined),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 3),
+            Align(
+              alignment: Alignment.centerRight,
+              child: Text('$ciudadLen / ${AppValidators.limiteCiudad}',
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: ciudadCerca ? Colors.orange[700] : Colors.grey[400],
+                    fontWeight: ciudadCerca ? FontWeight.w600 : FontWeight.normal,
+                  )),
+            ),
+            const SizedBox(height: 20),
+
             SizedBox(
-              width: double.infinity,
-              height: 50,
+              width: double.infinity, height: 50,
               child: ElevatedButton.icon(
                 onPressed: _confirmar,
                 icon: const Icon(Icons.save_outlined),
                 label: const Text('Guardar dirección',
-                    style: TextStyle(
-                        fontSize: 16, fontWeight: FontWeight.bold)),
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.teal,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14)),
+                  backgroundColor: Colors.teal, foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                 ),
               ),
             ),
@@ -976,21 +1239,12 @@ class _FormularioDireccionState extends State<_FormularioDireccion> {
 
   InputDecoration _deco(String label, String hint, IconData icono) {
     return InputDecoration(
-      labelText: label,
-      hintText: hint,
+      labelText: label, hintText: hint,
       prefixIcon: Icon(icono, color: Colors.teal, size: 20),
-      border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: Colors.grey[300]!)),
-      enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: Colors.grey[300]!)),
-      focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Colors.teal, width: 2)),
-      errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Colors.red)),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: Colors.grey[300]!)),
+      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: Colors.grey[300]!)),
+      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Colors.teal, width: 2)),
+      errorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Colors.red)),
     );
   }
 }

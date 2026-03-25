@@ -127,7 +127,10 @@ class AuthService {
   // ─── LOGIN CON GOOGLE ─────────────────────────────────────────
   static Future<ResultadoAuth> iniciarSesionConGoogle() async {
     try {
-      final GoogleSignInAccount? googleUser = await GoogleSignIn().signIn();
+      // Forzar siempre el selector de cuentas
+      final googleSignIn = GoogleSignIn();
+      await googleSignIn.signOut(); // limpia la sesión previa para mostrar picker
+      final GoogleSignInAccount? googleUser = await googleSignIn.signIn();
       if (googleUser == null) {
         return ResultadoAuth(exitoso: false, mensaje: 'Inicio de sesión cancelado.');
       }

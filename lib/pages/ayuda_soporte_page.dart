@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:url_launcher/url_launcher_string.dart';
 
 class AyudaSoportePage extends StatefulWidget {
   const AyudaSoportePage({super.key});
@@ -10,9 +11,9 @@ class AyudaSoportePage extends StatefulWidget {
 
 class _AyudaSoportePageState extends State<AyudaSoportePage> {
   // ── CAMBIA ESTOS DATOS ────────────────────────────────────────
-  static const String _whatsapp = '573000000000';
-  static const String _email = 'contacto@elgranmolino.com';
-  static const String _telefono = '+57 300 000 0000';
+  static const String _whatsapp = '573219728449';
+  static const String _email = 'granerodelno rte@gmail.com'; // ← cambia por el correo real
+  static const String _telefono = '+573219728449';
   // ─────────────────────────────────────────────────────────────
 
   int? _faqAbierta;
@@ -52,18 +53,22 @@ class _AyudaSoportePageState extends State<AyudaSoportePage> {
 
   Future<void> _abrirWhatsApp() async {
     final uri = Uri.parse(
-        'https://wa.me/$_whatsapp?text=Hola,%20necesito%20ayuda%20con%20mi%20pedido');
-    if (await canLaunchUrl(uri)) await launchUrl(uri);
+        'https://wa.me/$_whatsapp?text=Hola,%20necesito%20ayuda%20con%20mi%20pedido%20en%20Granero%20del%20Norte');
+    if (await canLaunchUrl(uri)) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    }
   }
 
   Future<void> _abrirEmail() async {
-    final uri = Uri.parse('mailto:$_email?subject=Soporte%20-%20El%20Gran%20Molino');
+    final uri = Uri.parse('mailto:\$_email?subject=Soporte%20-%20Granero%20del%20Norte');
     if (await canLaunchUrl(uri)) await launchUrl(uri);
   }
 
   Future<void> _llamar() async {
-    final uri = Uri.parse('tel:$_telefono');
-    if (await canLaunchUrl(uri)) await launchUrl(uri);
+    final uri = Uri.parse('tel:\$_telefono');
+    if (await canLaunchUrl(uri)) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    }
   }
 
   @override

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/app_notificacion.dart';
 import 'package:flutter/services.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../widgets/notificacion_carrito.dart';
@@ -223,48 +224,47 @@ class _DetalleProductoPageState extends State<DetalleProductoPage>
       return;
     }
 
+    final cantAgregar = _cantidad;
+    _lanzarAnimacion(); // ✅ aquí, solo cuando todo validó
     widget.alAgregar(
       widget.nombre,
-      _cantidad,
+      cantAgregar,
       widget.precio,
       widget.idProducto,
       imagen: widget.imagen,
       categoria: widget.categoria,
     );
-
-    // ✅ Notificación estilo Temu
-    NotificacionCarrito.mostrar(
+    AppNotificacion.productoAgregado(
       context,
-      nombre: widget.nombre,
+      widget.nombre,
       imagen: widget.imagen,
-      cantidad: _cantidad,
+      precio: widget.precio,
     );
-
     setState(() {
-      _carritoCount += _cantidad;
+      _carritoCount += cantAgregar;
       _cantidad = 1;
       _cantidadController.text = '1';
     });
   }
 
   void _mostrarSnackBar(String mensaje, IconData icono, Color color) {
-    ScaffoldMessenger.of(context).hideCurrentSnackBar();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Row(children: [
-          Icon(icono, color: Colors.white, size: 16),
-          const SizedBox(width: 8),
-          Expanded(
-              child: Text(mensaje,
-                  style: const TextStyle(fontSize: 13))),
-        ]),
-        backgroundColor: color,
-        behavior: SnackBarBehavior.floating,
-        shape:
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-        duration: const Duration(seconds: 3),
-        margin: const EdgeInsets.all(16),
-      ),
+    TipoNotificacion tipo;
+    if (color == Colors.red || icono == Icons.remove_shopping_cart) {
+      tipo = TipoNotificacion.stock;
+    } else if (color == Colors.orange || icono == Icons.warning) {
+      tipo = TipoNotificacion.advertencia;
+    } else if (color == const Color(0xFFE65100) || icono == Icons.lock) {
+      tipo = TipoNotificacion.advertencia;
+    } else if (color == Colors.teal || color == Colors.green) {
+      tipo = TipoNotificacion.exito;
+    } else {
+      tipo = TipoNotificacion.info;
+    }
+    AppNotificacion.mostrar(
+      context,
+      titulo: mensaje,
+      tipo: tipo,
+      imagen: tipo == TipoNotificacion.stock ? widget.imagen : null,
     );
   }
 
@@ -583,7 +583,7 @@ class _DetalleProductoPageState extends State<DetalleProductoPage>
                                 fontWeight: FontWeight.bold,
                                 color: Colors.black87)),
                         const SizedBox(height: 8),
-                        Text('S/ ${widget.precio.toStringAsFixed(2)}',
+                        Text(FormatoCOP.formato(widget.precio),
                             style: const TextStyle(
                                 fontSize: 22,
                                 fontWeight: FontWeight.bold,
@@ -729,10 +729,7 @@ class _DetalleProductoPageState extends State<DetalleProductoPage>
                 ),
                 child: GestureDetector(
                   key: _botonAgregarKey,
-                  onTap: () {
-                    if (_stockActual > 0) _lanzarAnimacion();
-                    _agregarAlCarrito();
-                  },
+                  onTap: _agregarAlCarrito,
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 200),
                     height: 56,
@@ -781,7 +778,7 @@ class _DetalleProductoPageState extends State<DetalleProductoPage>
                               borderRadius: BorderRadius.circular(10),
                             ),
                             child: Text(
-                              'S/ ${(widget.precio * _cantidad).toStringAsFixed(2)}',
+                              FormatoCOP.formato(widget.precio * _cantidad),
                               style: const TextStyle(
                                   color: Colors.white,
                                   fontWeight: FontWeight.bold,
@@ -913,39 +910,34 @@ class _VisorImagenCompletaState extends State<_VisorImagenCompleta>
 
   void _agregarDesdeVisor() {
     if (!widget.estaLogueado) {
-      ScaffoldMessenger.of(context).hideCurrentSnackBar();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Row(children: [
-            Icon(Icons.lock, color: Colors.white, size: 16),
-            SizedBox(width: 8),
-            Expanded(
-                child: Text('Inicia sesión para agregar al carrito',
-                    style: TextStyle(fontSize: 13))),
-          ]),
-          backgroundColor: const Color(0xFFE65100),
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10)),
-          duration: const Duration(seconds: 3),
-          margin: const EdgeInsets.all(16),
-        ),
+      AppNotificacion.mostrar(
+        context,
+        titulo: 'Inicia sesión',
+        subtitulo: 'Necesitas una cuenta para agregar al carrito',
+        tipo: TipoNotificacion.advertencia,
+      );
+      return;
+    }
+    if (widget.stockActual <= 0) {
+      AppNotificacion.mostrar(
+        context,
+        titulo: 'Sin stock disponible',
+        subtitulo: widget.nombre,
+        tipo: TipoNotificacion.stock,
       );
       return;
     }
     final cantidadActual = _cantidad;
-    _lanzarAnimacionVisor();
+    _lanzarAnimacionVisor(); // ✅ solo si hay stock y está logueado
+    widget.onAgregar(cantidadActual);
     setState(() {
       _carritoCount += cantidadActual;
       _cantidad = 1;
     });
-    widget.onAgregar(cantidadActual);
-
-    // ✅ Notificación estilo Temu
-    NotificacionCarrito.mostrar(
+    AppNotificacion.productoAgregado(
       context,
-      nombre: widget.nombre,
-      cantidad: cantidadActual,
+      widget.nombre,
+      precio: widget.precio,
     );
   }
 
@@ -1156,7 +1148,7 @@ class _VisorImagenCompletaState extends State<_VisorImagenCompleta>
                       ),
                       const SizedBox(width: 12),
                       Text(
-                        'S/ ${widget.precio.toStringAsFixed(2)}',
+                        FormatoCOP.formato(widget.precio),
                         style: const TextStyle(
                           color: Color(0xFF4DD0C4),
                           fontSize: 20,
@@ -1284,7 +1276,7 @@ class _VisorImagenCompletaState extends State<_VisorImagenCompleta>
                                 borderRadius: BorderRadius.circular(10),
                               ),
                               child: Text(
-                                'S/ ${(widget.precio * _cantidad).toStringAsFixed(2)}',
+                                FormatoCOP.formato(widget.precio * _cantidad),
                                 style: const TextStyle(
                                     color: Colors.white,
                                     fontWeight: FontWeight.bold,
@@ -1574,7 +1566,7 @@ class _SeccionRecomendados extends StatelessWidget {
                                       MainAxisAlignment.spaceBetween,
                                   children: [
                                     Text(
-                                        'S/ ${precio.toStringAsFixed(2)}',
+                                        FormatoCOP.formato(precio),
                                         style: const TextStyle(
                                             color: Colors.teal,
                                             fontWeight: FontWeight.bold,
